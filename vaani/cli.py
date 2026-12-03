@@ -1,0 +1,405 @@
+"""Command line interface.
+
+    vaani                 start the app (tray icon + floating voice bar)
+    vaani toggle          start/stop voice typing in the running app (bind to a shortcut)
+    vaani start | stop | status | settings | quit
+    vaani enroll          register your voice from the terminal
+    vaani transcribe F    run the whole pipeline on a WAV file (testing)
+    vaani download        fetch models ahead of time (for offline use)
+    vaani shortcut        set up the GNOME keyboard shortcut
+    vaani install         add launcher, icon and shortcut for this user
+    vaani doctor          diagnose microphone, typing, models and keys
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import logging.handlers
+import os
+import sys
+import time
+from pathlib import Path
+
+from . import APP_NAME, __version__, config, desktop, ipc, models, paths
+
+
+def _setup_logging(debug: bool) -> None:
+    paths.ensure_dirs()
+    root = logging.getLogger()
+    root.setLevel(logging.DEBUG if debug else logging.INFO)
+    fh = logging.handlers.RotatingFileHandler(paths.log_file(), maxBytes=1_000_000, backupCount=2)
+    fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    root.addHandler(fh)
+    if debug or sys.stderr.isatty():
+        sh = logging.StreamHandler()
+        sh.setLevel(logging.DEBUG if debug else logging.WARNING)
+        sh.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+        root.addHandler(sh)
+    for noisy in ("faster_whisper", "httpx", "httpx2", "urllib3", "huggingface_hub", "anthropic"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
+def _remote(command: str) -> int:
+    try:
+        reply = ipc.send(command)
+    except OSError:
+        if command in ("toggle", "start", "settings"):
+            # Not running yet: start it (detached) so the shortcut always works.
+            import subprocess
+
+            subprocess.Popen([sys.executable, "-m", "vaani", "run", f"--then={command}"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            print(f"{APP_NAME} was not running; starting it.")
+            return 0
+        print(f"{APP_NAME} is not running.", file=sys.stderr)
+        return 1
+    print(reply)
+    return 0 if not reply.startswith("error") else 1
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    _setup_logging(args.debug)
+    if ipc.is_running():
+        return _remote(args.then or "settings")
+    if args.headless:
+        return _run_headless(args)
+    from .ui.app import run_gui
+
+    return run_gui(then=args.then, debug=args.debug)
+
+
+def _run_headless(args: argparse.Namespace) -> int:
+    """No UI: controlled with `vaani toggle` etc. Useful on servers/minimal WMs."""
+    import signal
+    import threading
+
+    from .engine import Engine, EngineEvents
+
+    class PrintEvents(EngineEvents):
+        def state_changed(self, state):
+            print(f"[{state.value}]", flush=True)
+            if state.value == "listening":
+                desktop.notify(f"{APP_NAME}: listening")
+
+        def text_typed(self, text, info):
+            print(f"> {text}   ({info['asr']}, grammar: {info['grammar']})", flush=True)
+
+        def notice(self, message, kind="info"):
+            if kind != "debug" or args.debug:
+                print(f"{kind}: {message}", flush=True)
+
+    engine = Engine(config.load(), PrintEvents())
+    stop = threading.Event()
+
+    def handle(cmd: str) -> str:
+        return _handle_ipc(engine, cmd, stop.set, lambda: None)
+
+    server = ipc.IPCServer(handle)
+    server.start()
+    engine.start()
+    if args.then:
+        handle(args.then)
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    print(f"{APP_NAME} running headless. Use `vaani toggle` to start/stop dictation. Ctrl+C to quit.")
+    try:
+        while not stop.is_set():
+            stop.wait(0.5)
+    except KeyboardInterrupt:
+        pass
+    server.stop()
+    engine.shutdown()
+    return 0
+
+
+def _handle_ipc(engine, command: str, quit_fn, settings_fn) -> str:
+    cmd = command.strip().lower()
+    if cmd == "ping":
+        return "pong"
+    if cmd == "toggle":
+        return engine.toggle().value
+    if cmd == "start":
+        engine.start_listening()
+        return engine.state.value
+    if cmd == "stop":
+        engine.stop_listening()
+        return engine.state.value
+    if cmd == "status":
+        return json.dumps(engine.status())
+    if cmd == "settings":
+        settings_fn()
+        return "ok"
+    if cmd == "reload":
+        engine.apply_settings(config.load())
+        engine.reload_voice()
+        return "ok"
+    if cmd == "quit":
+        quit_fn()
+        return "bye"
+    return f"error: unknown command {cmd!r}"
+
+
+def cmd_enroll(args: argparse.Namespace) -> int:
+    _setup_logging(args.debug)
+
+    from . import SAMPLE_RATE, audio, speaker
+
+    print("Voice enrollment: read each sentence aloud after the beep, in your normal voice.")
+    print("Use the same microphone and room you usually dictate in.\n")
+    s = config.load()
+    takes = []
+    for i, sentence in enumerate(speaker.ENROLL_PROMPTS, 1):
+        input(f"[{i}/{len(speaker.ENROLL_PROMPTS)}] Press Enter, then read:\n    \"{sentence}\"")
+        audio.play_sound("start")
+        time.sleep(0.25)
+        try:
+            take = audio.record(args.seconds, s.audio.backend, s.audio.device)
+        except RuntimeError as exc:
+            print(f"    ✘ microphone error: {exc}\n    Run `vaani doctor --mic` for details.")
+            return 1
+        audio.play_sound("stop")
+        level = audio.rms_db(take)
+        print(f"    recorded {len(take) / SAMPLE_RATE:.1f}s, level {level:.0f} dBFS")
+        if level < -50:
+            print("    ⚠ very quiet: check the microphone in Settings → Sound → Input")
+        takes.append(take)
+    vp = speaker.SpeakerVerifier().enroll(takes)
+    print(f"\nVoice registered ({len(vp.embeddings)} recordings, consistency {vp.consistency():.2f}).")
+    if vp.consistency() < 0.5:
+        print("⚠ The recordings differ a lot (noise?). Consider enrolling again in a quieter place.")
+    if ipc.is_running():
+        ipc.send("reload")
+    print("Turn on 'Only listen to my voice' in Settings → My Voice.")
+    return 0
+
+
+def cmd_transcribe(args: argparse.Namespace) -> int:
+    _setup_logging(args.debug)
+    from .engine import process_file
+
+    s = config.load()
+    if args.offline:
+        s.general.mode = "offline"
+    if args.model:
+        s.asr.offline_model = args.model
+    for f in args.files:
+        print(f"== {f}")
+        process_file(Path(f), s, on_phrase=lambda row: print(json.dumps(row, ensure_ascii=False)))
+    return 0
+
+
+def cmd_download(args: argparse.Namespace) -> int:
+    _setup_logging(args.debug)
+    s = config.load()
+    keys = ["vad", "denoise-light"]
+    if args.all:
+        keys = list(models.MODELS)
+    for key in keys:
+        spec = models.MODELS[key]
+        state = "ok" if models.is_available(key) else "downloading"
+        print(f"{spec.title:45s} {spec.size_mb:6.1f} MB  {state}")
+        last = [0.0]
+
+        def progress(done: int, total: int, last: list = last) -> None:
+            if total and time.monotonic() - last[0] > 0.5:
+                last[0] = time.monotonic()
+                print(f"\r    {done * 100 // total:3d}%", end="", flush=True)
+
+        models.ensure(key, progress)
+        print("\r    done ")
+    sizes = args.whisper or [s.asr.offline_model] + ([s.wake.model] if s.wake.enabled else [])
+    for size in dict.fromkeys(sizes):
+        print(f"Whisper '{size}': {'ok' if models.whisper_available(size) else 'downloading…'}")
+        models.ensure_whisper(size)
+    print("All models ready for offline use.")
+    return 0
+
+
+def cmd_shortcut(args: argparse.Namespace) -> int:
+    if not desktop.gnome_available():
+        binding = args.binding or config.load().general.hotkey
+        print(f"Vaani can set the shortcut by itself only on GNOME (this desktop: "
+              f"{desktop.current_desktop() or 'unknown'}). Add it once by hand:")
+        print(f"  {desktop.shortcut_help(binding)}")
+        return 1
+    if args.remove:
+        desktop.unregister_shortcut()
+        print("Shortcut removed.")
+        return 0
+    s = config.load()
+    binding = args.binding or s.general.hotkey
+    conflicts = [c for c in desktop.shortcut_conflicts(binding) if "vaani" not in c.lower()]
+    if conflicts and not args.force:
+        print(f"{binding} is already used by: {', '.join(conflicts)}")
+        print("Choose another with --binding '<Control><Super>v' or add --force.")
+        return 1
+    desktop.register_shortcut(binding)
+    if binding != s.general.hotkey:
+        s.general.hotkey = binding
+        config.save(s)
+    print(f"Shortcut {binding} now runs `vaani toggle`.")
+    return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    entry = desktop.install_launcher()
+    print(f"Launcher installed: {entry}")
+    if not desktop.gnome_available():
+        cmd_shortcut(argparse.Namespace(binding=None, remove=False, force=False))  # prints the steps
+    elif not desktop.registered_shortcut():
+        cmd_shortcut(argparse.Namespace(binding=None, remove=False, force=False))
+    if args.autostart:
+        desktop.set_autostart(True)
+        s = config.load()
+        s.general.start_on_login = True
+        config.save(s)
+        print("Vaani will start automatically when you log in.")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    import shutil
+
+    from . import audio, speaker, typer
+
+    s = config.load()
+    ok = lambda b: "✔" if b else "✘"  # noqa: E731
+    print(f"{APP_NAME} {__version__}  (Python {sys.version.split()[0]})")
+    print(f"Session: {typer.session_type()} / {os.environ.get('XDG_CURRENT_DESKTOP', '?')}")
+    print(f"Running: {ok(ipc.is_running())}")
+    print("\nMicrophone")
+    print(f"  Sound server: {audio.sound_server() or 'unknown (pactl missing)'}")
+    print(f"  pw-record: {ok(audio.PipeWireCapture.available())}   parec: {ok(audio.PulseCapture.available())}   "
+          f"PortAudio: {ok(audio.SoundDeviceCapture.available())}")
+    try:
+        print(f"  → recording with: {audio.resolve_backend(s.audio.backend)}"
+              + ("" if s.audio.backend == "auto" else "  (set in Settings → Audio)"))
+    except RuntimeError as exc:
+        print(f"  ✘ {exc}")
+    for dev_id, label in audio.list_input_devices(s.audio.backend):
+        mark = "*" if dev_id == s.audio.device else " "
+        print(f"  {mark} {label}  [{dev_id}]")
+    if args.mic:
+        _doctor_mic(s)
+    else:
+        print("  (run `vaani doctor --mic` to record a 3 s test)")
+    print("\nTyping into apps")
+    report = typer.backend_report()
+    for name, avail in report.items():
+        print(f"  {ok(avail)} {name}")
+    print(f"  → automatic choice: {typer.auto_backend()}")
+    if typer.session_type() == "wayland" and not shutil.which("wl-copy"):
+        print("  tip: `sudo apt install wl-clipboard` for Hindi/Unicode typing")
+    print("\nModels")
+    for key, spec in models.MODELS.items():
+        print(f"  {ok(models.is_available(key))} {spec.title}")
+    for size in dict.fromkeys([s.asr.offline_model, s.wake.model]):
+        print(f"  {ok(models.whisper_available(size))} Whisper {size}")
+    print(f"  {ok(speaker.is_enrolled())} Your voice registered")
+    print("\nOnline")
+    base, model, key = s.online_asr_endpoint()
+    print(f"  {ok(bool(key))} Online speech ({s.asr.online_provider}: {model or '-'})")
+    claude_key = bool(s.grammar.claude_api_key or os.environ.get("ANTHROPIC_API_KEY")
+                      or os.environ.get("ANTHROPIC_AUTH_TOKEN") or (Path.home() / ".config/anthropic").exists())
+    print(f"  {ok(claude_key)} Claude grammar credentials (API key or `ant auth login`)")
+    print(f"\nMode: {s.general.mode}   Language: {s.general.language}   Model: {s.asr.offline_model}")
+    print(f"Settings: {paths.config_file()}\nLog: {paths.log_file()}")
+    return 0
+
+
+def _doctor_mic(s: config.Settings) -> None:
+    import shutil
+    import subprocess
+
+    import numpy as np
+
+    from . import SAMPLE_RATE, audio
+
+    if shutil.which("pactl"):
+        try:
+            src = subprocess.run(["pactl", "get-default-source"], capture_output=True, text=True, timeout=5)
+            name = src.stdout.strip()
+            muted = subprocess.run(["pactl", "get-source-mute", "@DEFAULT_SOURCE@"],
+                                   capture_output=True, text=True, timeout=5).stdout.strip()
+            vol = subprocess.run(["pactl", "get-source-volume", "@DEFAULT_SOURCE@"],
+                                 capture_output=True, text=True, timeout=5).stdout.split("/")
+            print(f"  System default input: {name or '?'}")
+            print(f"  {muted or 'Mute: ?'}   Volume: {vol[1].strip() if len(vol) > 1 else '?'}")
+        except (OSError, subprocess.SubprocessError):
+            pass
+    target = s.audio.device or "system default"
+    backend = s.audio.backend
+    print(f"  Recording 3 s from {target} — say something…")
+    try:
+        take = audio.record(3.0, backend, s.audio.device)
+    except Exception as exc:
+        print(f"  ✘ Microphone FAILED: {exc}")
+        print(f"    Details: {paths.log_file()}")
+        return
+    secs = len(take) / SAMPLE_RATE
+    level = audio.rms_db(take)
+    peak = 20 * np.log10(max(float(np.max(np.abs(take))), 1e-9))
+    print(f"  ✔ Got {secs:.1f} s of audio   level {level:.0f} dBFS   peak {peak:.0f} dBFS")
+    if peak < -80:
+        print("  ⚠ Pure silence: the input is muted or the wrong microphone is selected.")
+    elif peak < -35:
+        print("  ⚠ Very quiet: speak closer or raise the input volume (Settings → Sound → Input).")
+    elif peak > -1:
+        print("  ⚠ Clipping: lower the input volume.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="vaani", description=f"{APP_NAME}: voice typing for Linux")
+    parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
+    parser.add_argument("--debug", action="store_true", help="verbose logging")
+    sub = parser.add_subparsers(dest="command")
+
+    p = sub.add_parser("run", help="start the app (default)")
+    p.add_argument("--headless", action="store_true", help="no tray/UI; control via `vaani toggle`")
+    p.add_argument("--then", choices=["toggle", "start", "settings"], help=argparse.SUPPRESS)
+    p.set_defaults(func=cmd_run)
+
+    for name, help_ in [("toggle", "start/stop voice typing"), ("start", "start voice typing"),
+                        ("stop", "stop voice typing"), ("status", "show engine status"),
+                        ("settings", "open the Settings window"), ("quit", "quit the running app")]:
+        sp = sub.add_parser(name, help=help_)
+        sp.set_defaults(func=lambda a, n=name: _remote(n))
+
+    p = sub.add_parser("enroll", help="register your voice (terminal)")
+    p.add_argument("--seconds", type=float, default=5.0, help="recording length per sentence")
+    p.set_defaults(func=cmd_enroll)
+
+    p = sub.add_parser("transcribe", help="run the pipeline on WAV files")
+    p.add_argument("files", nargs="+")
+    p.add_argument("--offline", action="store_true", help="force offline mode")
+    p.add_argument("--model", help="Whisper size to use, e.g. small")
+    p.set_defaults(func=cmd_transcribe)
+
+    p = sub.add_parser("download", help="download models for offline use")
+    p.add_argument("--all", action="store_true", help="also speaker, voice isolation and strong denoiser models")
+    p.add_argument("--whisper", nargs="*", help="Whisper sizes to fetch (default: configured ones)")
+    p.set_defaults(func=cmd_download)
+
+    p = sub.add_parser("shortcut", help="set up the keyboard shortcut (GNOME)")
+    p.add_argument("--binding", help="e.g. '<Control><Super>h'")
+    p.add_argument("--remove", action="store_true")
+    p.add_argument("--force", action="store_true", help="even if the keys are used elsewhere")
+    p.set_defaults(func=cmd_shortcut)
+
+    p = sub.add_parser("install", help="add launcher, icon and shortcut for this user")
+    p.add_argument("--autostart", action="store_true", help="also start at login")
+    p.set_defaults(func=cmd_install)
+
+    p = sub.add_parser("doctor", help="check the setup")
+    p.add_argument("--mic", action="store_true", help="also record a 3 s microphone test")
+    p.set_defaults(func=cmd_doctor)
+
+    args = parser.parse_args(argv)
+    if not getattr(args, "func", None):
+        args = parser.parse_args(["run", *(["--debug"] if args.debug else [])])
+    for attr, default in (("debug", False), ("then", None), ("headless", False)):
+        if not hasattr(args, attr):
+            setattr(args, attr, default)
+    return args.func(args)

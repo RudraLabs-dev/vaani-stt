@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# Distribution name (pip/PyPI): "vaani" is taken on PyPI by an unrelated project.
+# The import package, the `vaani` command and the app name stay "Vaani".
+name = "vaani-stt"
+version = "0.1.0"
+description = "Hybrid (offline + online) voice typing for Linux desktops, in the spirit of Windows Voice Typing"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "Vaani contributors" }]
+keywords = ["voice typing", "dictation", "speech to text", "whisper", "linux", "wayland"]
+classifiers = [
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "numpy>=1.26",
+    "faster-whisper>=1.1",
+    "sherpa-onnx>=2.0",
+    "PySide6-Essentials>=6.6",
+    "jeepney>=0.8",
+]
+
+[project.urls]
+Homepage = "https://github.com/RudraLabs-dev/vaani-stt"
+Repository = "https://github.com/RudraLabs-dev/vaani-stt"
+Issues = "https://github.com/RudraLabs-dev/vaani-stt/issues"
+
+[project.optional-dependencies]
+# Online grammar correction with Claude.
+claude = ["anthropic>=2.0"]
+# Alternative microphone backend (needs the system libportaudio2 package).
+portaudio = ["sounddevice>=0.4"]
+all = ["anthropic>=2.0", "sounddevice>=0.4"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+vaani = "vaani.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["vaani*"]
+
+[tool.setuptools.package-data]
+vaani = ["resources/*.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
