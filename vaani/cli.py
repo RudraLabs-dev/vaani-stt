@@ -262,7 +262,7 @@ def cmd_install(args: argparse.Namespace) -> int:
 def cmd_doctor(args: argparse.Namespace) -> int:
     import shutil
 
-    from . import audio, speaker, typer
+    from . import audio, grammar, speaker, typer
 
     s = config.load()
     ok = lambda b: "✔" if b else "✘"  # noqa: E731
@@ -301,9 +301,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     print("\nOnline")
     base, model, key = s.online_asr_endpoint()
     print(f"  {ok(bool(key))} Online speech ({s.asr.online_provider}: {model or '-'})")
-    claude_key = bool(s.grammar.claude_api_key or os.environ.get("ANTHROPIC_API_KEY")
-                      or os.environ.get("ANTHROPIC_AUTH_TOKEN") or (Path.home() / ".config/anthropic").exists())
-    print(f"  {ok(claude_key)} Claude grammar credentials (API key or `ant auth login`)")
+    print(f"  {ok(grammar.claude_configured(s.grammar))} Claude grammar credentials (API key or `ant auth login`)")
     print(f"\nMode: {s.general.mode}   Language: {s.general.language}   Model: {s.asr.offline_model}")
     print(f"Settings: {paths.config_file()}\nLog: {paths.log_file()}")
     return 0

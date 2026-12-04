@@ -339,6 +339,8 @@ class SettingsDialog(QDialog):
         top = QFormLayout()
         top.addRow(self._check("grammar", "enabled", "Auto-correct grammar"))
         top.addRow("Engine", self._combo("grammar", "engine", config.GRAMMAR_ENGINES))
+        top.addRow("", _note("Automatic sends your text online only to Claude, and only after you set Claude up. "
+                             "The public LanguageTool server is used only if you choose LanguageTool."))
         top.addRow("Style", self._combo("grammar", "style", config.GRAMMAR_STYLES))
         layout.addLayout(top)
 

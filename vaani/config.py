@@ -65,7 +65,7 @@ ONLINE_ASR_PRESETS = {
     "custom": ("", "", ""),
 }
 GRAMMAR_ENGINES = {
-    "auto": "Automatic (best available for the current mode)",
+    "auto": "Automatic (Claude if you set it up, otherwise local engines only)",
     "rules": "Built-in rules only (offline, instant)",
     "languagetool": "LanguageTool (public server or your own)",
     "claude": "Claude (online, best quality)",

@@ -8,23 +8,27 @@ Pipeline for every recognised phrase:
    * ``ollama``       — a local LLM through Ollama (offline).
 
 ``auto`` picks the best engine allowed by the current mode (offline / online /
-hybrid). Any engine failure falls back to the rules result, so dictation never
-blocks on the network.
+hybrid), but never sends text to a service the user has not set up: Claude only
+with credentials, LanguageTool only on a local server. The public LanguageTool
+server is used only when the user chooses the ``languagetool`` engine. Any engine
+failure falls back to the rules result, so dictation never blocks on the network.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Optional
 
 from . import textproc
-from .config import Settings
+from .config import GrammarSettings, Settings
 
 log = logging.getLogger(__name__)
 
@@ -113,7 +117,12 @@ class GrammarCorrector:
             if _is_local(g.languagetool_url):
                 order.append("languagetool")
             return order
-        return ["claude", "languagetool", "ollama"]
+        # Automatic must not send dictated text anywhere the user hasn't set up.
+        order = ["claude"] if claude_configured(g) else []
+        if _is_local(g.languagetool_url):
+            order.append("languagetool")
+        order.append("ollama")
+        return order
 
     def _run(self, engine: str, text: str, context: str, language: str) -> Optional[str]:
         if engine == "claude":
@@ -224,6 +233,13 @@ class GrammarCorrector:
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         return _strip_wrappers(str((data.get("message") or {}).get("content", "")).strip()) or None
+
+
+def claude_configured(g: GrammarSettings) -> bool:
+    """True if the user has set up Claude credentials: a key in Settings, an
+    environment variable, or `ant auth login`."""
+    return bool(g.claude_api_key.strip() or os.environ.get("ANTHROPIC_API_KEY")
+                or os.environ.get("ANTHROPIC_AUTH_TOKEN") or (Path.home() / ".config/anthropic").exists())
 
 
 def _is_local(url: str) -> bool:
