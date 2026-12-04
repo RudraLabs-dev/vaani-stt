@@ -6,7 +6,9 @@ build-backend = "setuptools.build_meta"
 # Distribution name (pip/PyPI): "vaani" is taken on PyPI by an unrelated project.
 # The import package, the `vaani` command and the app name stay "Vaani".
 name = "vaani-stt"
-version = "0.1.0"
+# The version comes from vaani/__init__.py. CI sets the exact number of each
+# release there before building (see .github/scripts/next_version.py).
+dynamic = ["version"]
 description = "Hybrid (offline + online) voice typing for Linux desktops, in the spirit of Windows Voice Typing"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -49,6 +51,9 @@ include = ["vaani*"]
 
 [tool.setuptools.package-data]
 vaani = ["resources/*.svg"]
+
+[tool.setuptools.dynamic]
+version = { attr = "vaani.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

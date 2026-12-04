@@ -26,7 +26,9 @@ here to a public 1.0 that people install with one click.
 
 ### Phase 1: PyPI + pipx (quick, for early adopters)
 - `pipx install vaani`, then `vaani install` (launcher, icon, shortcut).
-- CI builds the sdist and wheel on every tag and publishes with PyPI Trusted Publishing.
+- **Done:** CI builds the sdist and wheel for every release and can publish them with PyPI
+  Trusted Publishing. Still to do: register the pending publisher on PyPI and set the
+  `PYPI_PUBLISH` repository variable (wiki page “CI and Releases”).
 - Models still download on first use; SHA-256 checksums are already pinned in `vaani/models.py`.
 
 ### Phase 2: Flatpak on Flathub (main channel for end users)
@@ -74,9 +76,10 @@ Ordered by impact.
 
 ## 4. Quality gates
 
-- **CI (GitHub Actions):** ruff and mypy, then `pytest` (unit tests plus end-to-end engine
-  tests on recorded audio, already in `tests/`). Then build the wheel and Flatpak, and smoke-test
-  the UI under `QT_QPA_PLATFORM=offscreen`.
+- **CI (GitHub Actions):** done: `pytest` on Python 3.10, 3.12 and 3.14 (unit tests plus
+  end-to-end engine tests, with the models cached), then the wheel and sdist build
+  (`.github/workflows/release.yml`). Still to add: ruff (it reports findings on the current
+  code) and mypy, the Flatpak build, and a UI smoke test under `QT_QPA_PLATFORM=offscreen`.
 - **Test matrix:** Ubuntu 22.04 / 24.04 / 26.04, Fedora (GNOME), Kubuntu (KDE), an X11 session,
   a low-end 2-core laptop, and a machine with an NVIDIA GPU.
 - **Accuracy and latency benchmarks:** a small consented corpus (English, Hindi,
@@ -123,8 +126,11 @@ Add a `THIRD_PARTY_NOTICES` file generated from the final dependency set.
 1. SemVer: `0.x` until the 1.0 checklist is done. Keep a `CHANGELOG.md` (Keep a Changelog format).
 2. Settings keep working across upgrades (unknown keys are ignored and missing keys get defaults).
    Bump `Settings.version` and add a migration whenever a setting's meaning changes.
-3. Tag `vX.Y.Z`, and CI builds and tests everything, publishes to PyPI, creates a GitHub Release
-   with notes, and opens the Flathub PR.
+3. **Done:** every code change merged into `main` is released automatically. CI tests and
+   builds it, picks the next version from the `vX.Y.Z` tags (the next patch; raise
+   `__version__` in `vaani/__init__.py` to start a new minor or major series), tags the commit,
+   creates a GitHub Release with generated notes, and publishes to PyPI once that is switched
+   on. Still to do: open the Flathub PR from CI.
 4. Run a beta channel (Flathub beta, PyPI pre-releases) for two weeks before each minor release.
 
 ## 8. Milestones
