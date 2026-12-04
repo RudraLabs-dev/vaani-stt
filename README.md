@@ -6,6 +6,8 @@ Vaani types what you say into any app (editor, browser, chat, terminal), like
 It works **offline** (Whisper on your computer), **online** (faster and more
 accurate cloud speech), or **hybrid** (online when available, offline otherwise).
 
+📖 Full documentation: the [Vaani wiki](https://github.com/RudraLabs-dev/vaani-stt/wiki).
+
 | | |
 |---|---|
 | 🎙️ **Voice typing anywhere** | Press a shortcut or click the mic and talk. Each phrase is typed when you pause. |
@@ -122,7 +124,8 @@ Settings live in `~/.config/vaani/settings.json` (owner-only permissions, becaus
 
 - **Speech (hybrid/online):** Groq (`whisper-large-v3-turbo`, set `GROQ_API_KEY` or paste the key in Settings), OpenAI, or any OpenAI-compatible `/audio/transcriptions` endpoint.
 - **Grammar with Claude:** run `ant auth login` (Claude Console sign-in), or set `ANTHROPIC_API_KEY`, or paste a key in Settings → Grammar. The default model is Claude Opus 5.5 at low effort, with server-side refusal fallback enabled. Pick Claude Haiku 5.5 for the lowest cost and latency.
-- **LanguageTool:** uses the free public server by default; point it at your own server (`http://localhost:8081/v2`) to keep it offline.
+- **LanguageTool:** choose it as the engine to use the free public server, or point it at your own server (`http://localhost:8081/v2`) to keep it offline.
+- **Automatic** (the default engine) uses only what you have set up: Claude once you add credentials, a LanguageTool server on `localhost`, or a running Ollama. It never sends your text to the public LanguageTool server.
 - **Ollama:** `ollama pull llama3.2`, then choose the “Local LLM via Ollama” engine (works offline).
 
 In **offline** mode nothing leaves your computer; online engines are skipped
@@ -185,5 +188,9 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[all,dev]"
 .venv/bin/vaani download --all
 .venv/bin/python -m pytest          # unit + end-to-end engine tests (recorded audio, no mic)
 ```
+
+Every code change merged into `main` is tested and released as a new version by GitHub
+Actions. The wiki is written in [`wiki/`](wiki/) and published by CI: edit it there, not in
+the browser. Details: [CI and Releases](https://github.com/RudraLabs-dev/vaani-stt/wiki/CI-and-Releases).
 
 Release plans: [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md).

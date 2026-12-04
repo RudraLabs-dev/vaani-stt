@@ -1,0 +1,111 @@
+# Development
+
+## Set up
+
+```bash
+git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
+python3 -m venv .venv && .venv/bin/pip install -e ".[all,dev]"
+.venv/bin/vaani download --all --whisper base tiny     # models for the end-to-end tests
+sudo apt install libespeak-ng1                         # speech synthesis for the wake/command tests
+```
+
+Run the app from the checkout:
+
+```bash
+.venv/bin/vaani --debug run
+```
+
+If an installed Vaani is running, quit it first (`vaani quit`): only one instance can run,
+and a second start only opens the Settings window of the first.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest          # about 2 minutes on a 4-core laptop
+```
+
+| File | Covers | Needs |
+|---|---|---|
+| `tests/test_textproc.py` | Commands, spoken punctuation, polishing, replacements, wake matching | Nothing |
+| `tests/test_audio.py` | Recorder stream parsing and failure reporting | Nothing |
+| `tests/test_platform.py` | Sound-server detection, backend choice, shortcut rules | Nothing (everything is mocked) |
+| `tests/test_engine.py` | End-to-end engine on recorded audio: dictation, only-my-voice, microphone failure, watchdogs | Models from `vaani download --all` and Whisper `base` |
+| `tests/test_wake_and_commands.py` | Wake phrase and voice commands on synthesised speech | `libespeak-ng`, Whisper `base` and `tiny` |
+
+Tests that need models or espeak-ng are **skipped** when those are missing, so a quick
+`pytest` works anywhere. CI installs everything and runs them all (see
+[CI and Releases](CI-and-Releases)).
+
+The engine tests use a `FakeCapture` that feeds WAV audio instead of a microphone and a
+`FakeTyper` that records what would be typed, so no microphone, desktop or permission
+dialog is needed. Keep it that way: tests must never type into the real desktop or trigger
+the portal dialog.
+
+## Code layout
+
+```
+vaani/
+  engine.py      threads and state machine
+  audio.py       capture backends, WAV helpers, chimes
+  dsp.py         noise suppression, phrase detection
+  speaker.py     enrollment, verification, voice isolation
+  asr.py         local and online recognition, hybrid fallback
+  textproc.py    commands, punctuation, rule-based polishing
+  grammar.py     Claude / LanguageTool / Ollama engines
+  typer.py       typing backends
+  config.py      settings
+  models.py      model registry and downloads
+  cli.py ipc.py desktop.py paths.py
+  ui/            PySide6 tray, voice bar, Settings, enrollment
+scripts/         install, uninstall, system packages
+tests/
+wiki/            this wiki (published by CI)
+docs/            release plan
+```
+
+How it fits together: [Architecture](Architecture).
+
+## Common changes
+
+**Add a setting**
+
+1. Add a field with a default to the right dataclass in `vaani/config.py`. Loading merges
+   by name and type, so existing settings files keep working.
+2. Add the control in `vaani/ui/settings_dialog.py`.
+3. Use it in the engine. `Engine.apply_settings` decides what must be rebuilt when it changes.
+4. Document it on the [Settings](Settings) page (`wiki/Settings.md`).
+
+If you change what an existing setting *means*, bump `Settings.version` and migrate old values.
+
+**Add a voice command**
+
+Add the phrases to `_COMMANDS` in `vaani/textproc.py` (all lower case, without punctuation),
+add a test in `tests/test_textproc.py`, and list it on [Voice Commands](Voice-Commands).
+
+**Add a typing backend**
+
+Subclass `Typer` in `vaani/typer.py` with `available()`, `type_text()` and `press()`, register
+it in `_BACKENDS` and `config.OUTPUT_METHODS`, and decide its place in `auto_backend()`.
+
+**Add a model**
+
+Add a `ModelSpec` with its URL, size and SHA-256 to `MODELS` in `vaani/models.py`.
+
+## Guidelines
+
+- The engine must never block on the network. Every online call has a timeout and falls
+  back to an offline result.
+- Do not write audio to disk, and do not log dictated text at the normal log level.
+- Keep the voice print local and owner-only.
+- Support Python 3.10 and newer (CI tests 3.10, 3.12 and 3.14).
+
+## Contributing
+
+1. Create a branch and make your change, with tests.
+2. Open a pull request. CI runs the tests on Python 3.10, 3.12 and 3.14 and builds the
+   package.
+3. After it is merged into `main`, CI releases a new version automatically:
+   see [CI and Releases](CI-and-Releases).
+
+The repository uses **SHA-256** object IDs. Use a recent Git (2.29 is the oldest that can
+read them). Some Git GUIs and libraries cannot open SHA-256 repositories yet.

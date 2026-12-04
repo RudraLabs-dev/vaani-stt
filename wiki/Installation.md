@@ -1,0 +1,107 @@
+# Installation
+
+## Requirements
+
+- Linux with a desktop session (GNOME, KDE Plasma, Xfce, MATE, Cinnamon, LXQt…).
+- Python 3.10 or newer.
+- PipeWire or PulseAudio for the microphone.
+- x86-64. ARM64 should work but is not tested.
+- About 300 MB of disk for the default models, and up to about 2 GB more if you pick a large Whisper model.
+
+| System | Status |
+|---|---|
+| Ubuntu 24.04 and newer, GNOME on Wayland (the default) | ✔ Supported, tested on 24.04 and 26.04 |
+| Ubuntu 24.04 and newer, GNOME on X11 (“Ubuntu on Xorg”) | ◐ Should work (typing through the portal or `xdotool`), not tested yet |
+| Ubuntu 22.04, GNOME | ◐ Should work, not tested yet. Records with PulseAudio (`parec`). The typing permission dialog may appear each time Vaani starts, because the 22.04 portal cannot remember the choice |
+| Kubuntu, Xubuntu, Ubuntu MATE, Linux Mint and other flavours | ◐ Works, but you add the keyboard shortcut yourself (Vaani prints the steps). On X11, install `xdotool` for typing |
+| Ubuntu 20.04 and older | ✘ Not supported: Python 3.8 is too old |
+| Ubuntu Server, WSL, no desktop | ✘ Nothing to type into. Only `vaani transcribe file.wav` works |
+
+More detail per desktop: [Desktop Support](Desktop-Support).
+
+## Install from source (recommended)
+
+```bash
+git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
+./scripts/install.sh              # add --autostart to start Vaani when you log in
+```
+
+No `sudo` is needed. The installer:
+
+1. creates a private Python environment in `~/.local/share/vaani/venv`
+   (with [uv](https://docs.astral.sh/uv/) if it is installed, which can also fetch a newer Python;
+   otherwise with the system `python3`);
+2. links the `vaani` command into `~/.local/bin`;
+3. adds an app launcher and icon, and the keyboard shortcut (set automatically on GNOME;
+   on other desktops it prints the steps);
+4. downloads the small offline models: speech detection, light noise suppression and the
+   Whisper model from your settings (“base” by default).
+
+If `~/.local/bin` is not on your `PATH` yet, log out and back in, or use the full path
+`~/.local/bin/vaani`.
+
+### Recommended system packages
+
+```bash
+./scripts/install-system-deps.sh
+```
+
+This asks before it runs `sudo apt-get install` for:
+
+| Package | Why |
+|---|---|
+| `libxcb-cursor0` | Lets the voice bar float above windows without taking focus, and enables clipboard paste without `wl-clipboard` |
+| `wl-clipboard` | Reliable clipboard on Wayland, used to type Hindi, emoji and accented letters |
+| `libportaudio2` | The alternative PortAudio microphone backend |
+| `xdotool` | Typing in X11 sessions |
+| `pulseaudio-utils` | `parec` and `pactl`: the microphone on PulseAudio systems such as Ubuntu 22.04, and device names. Usually already installed |
+
+`ydotool` is not installed by this script, because it needs a root service and access to
+`/dev/uinput`. See [Desktop Support](Desktop-Support#typing-methods).
+
+### Check the installation
+
+```bash
+vaani doctor          # add --mic for a 3-second microphone test
+```
+
+It lists the microphone backends, typing methods, models, online keys and file locations,
+with ✔ or ✘ for each.
+
+## Install a released package
+
+Every release on the [Releases page](https://github.com/RudraLabs-dev/vaani-stt/releases)
+has a wheel (`.whl`) and a source archive. With [pipx](https://pipx.pypa.io/):
+
+```bash
+pipx install ./vaani_stt-<version>-py3-none-any.whl
+vaani install            # launcher, icon and keyboard shortcut
+vaani download           # offline models
+```
+
+Publishing to PyPI is prepared but not switched on yet. When it is, `pipx install vaani-stt`
+will replace the first command. The PyPI name is `vaani-stt` because `vaani` belongs to an
+unrelated project. The command is still `vaani`.
+
+## Upgrade
+
+From source:
+
+```bash
+cd vaani-stt && git pull && ./scripts/install.sh
+```
+
+The installer upgrades the existing environment in place. Settings, models and your voice
+print are kept. With pipx, install the newer wheel with `pipx install --force`.
+
+Restart Vaani after upgrading: `vaani quit`, then `vaani`.
+
+## Uninstall
+
+```bash
+./scripts/uninstall.sh            # keeps settings, models and your voice print
+./scripts/uninstall.sh --purge    # deletes everything, including the voice print
+```
+
+The uninstaller quits Vaani, removes the GNOME shortcut, the command, the launcher, the
+icon, autostart and the Python environment, and forgets the typing permission.
