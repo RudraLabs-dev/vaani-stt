@@ -41,12 +41,19 @@ never an online service, even in hybrid or online mode.
 ## Combined with Only My Voice
 
 When *Ignore phrases spoken by other people* is on (see [Only My Voice](Only-My-Voice)),
-the voice check also runs before the wake check, so only you can wake Vaani.
+only you can wake Vaani: when Vaani hears the wake phrase, it also checks that the voice is
+yours. If it is not, Vaani stays asleep and shows *“Heard ‘wake up’, but it did not sound
+like your registered voice”*. Voice isolation is not used for the wake check.
 
 ## Troubleshooting
 
-- **It does not wake up:** lower the match tolerance a little, say the phrase clearly and on
-  its own, or pick the `base` wake model. Check the microphone with `vaani doctor --mic`.
+- **It does not wake up, and a notification says the voice did not match:** your voice print
+  does not match this microphone. Register your voice again with the microphone you use now
+  (see [Only My Voice](Only-My-Voice)).
+- **It does not wake up, and nothing is shown:** lower the match tolerance a little, say the
+  phrase clearly and on its own, or pick the `base` wake model. Check the microphone with
+  `vaani doctor --mic`. For details, start Vaani with `vaani --debug run`: the log then shows
+  what the wake check heard for each phrase.
 - **It wakes up by itself:** raise the match tolerance, or choose a less common phrase.
 - **CPU use while idle:** waiting for the wake phrase keeps the microphone, noise
   suppression and speech detection running, and runs Whisper on every phrase it hears.

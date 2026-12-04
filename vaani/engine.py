@@ -86,6 +86,9 @@ class Engine:
         self._last_chunk = 0.0
         self._mic_peak_db = -200.0
         self._silence_warned = False
+        self._voice_misses = 0  # phrases in a row that failed voice verification
+        self._voice_warned = False
+        self._wake_warned_at = -1e9
         self._running = False
         self._threads: list[threading.Thread] = []
         self.last_error = ""
@@ -137,6 +140,8 @@ class Engine:
             self._context = ""
             self._last_typed = ""
             self._last_activity = time.monotonic()
+            self._voice_misses = 0
+            self._voice_warned = False
             self._set_state(State.LISTENING)
             self._set_mic(True)
         if self.settings.general.sounds:
@@ -403,23 +408,75 @@ class Engine:
             self._verifier.reload()
         self._isolator = None
 
+    def _verify_voice(self, samples: np.ndarray) -> tuple[bool, float]:
+        ok, score = self._get_verifier().verify(samples, self.settings.speaker.threshold)
+        log.debug("voice match %.2f for a %.1f s phrase", score, len(samples) / SAMPLE_RATE)
+        return ok, score
+
     def _voice_gate(self, samples: np.ndarray) -> Optional[np.ndarray]:
-        """Apply 'only my voice' settings. Returns None to drop the phrase."""
+        """Apply 'only my voice' settings to a dictated phrase. Returns None to drop it."""
         sp = self.settings.speaker
         if not (sp.verify or sp.isolate) or not speaker.is_enrolled():
             return samples
+        seconds = len(samples) / SAMPLE_RATE
         if sp.verify:
-            ok, score = self._get_verifier().verify(samples, sp.threshold)
+            ok, score = self._verify_voice(samples)
             if not ok:
+                log.info("Ignored a %.1f s phrase: voice match %.2f is below the threshold", seconds, score)
                 self.events.notice(f"Ignored a voice that isn't yours (match {score:.2f})", "debug")
+                self._voice_misses += 1
+                if self._voice_misses >= 3 and not self._voice_warned:
+                    self._voice_warned = True
+                    self.events.notice(
+                        "Ignored 3 phrases in a row that did not sound like your registered voice. "
+                        "If they were yours, register your voice again with the microphone you use now.",
+                        "warn")
                 return None
+            self._voice_misses = 0
         if sp.isolate:
             isolated, attenuation = self._get_isolator().isolate(samples)
-            if attenuation > 20.0:
+            log.debug("voice isolation removed %.1f dB", attenuation)
+            if sp.verify:
+                # Verification already says this is your voice, so if isolation removed most
+                # of the sound, it removed you (it does that to short phrases, and when the
+                # microphone differs from the one you registered with). Keep the original.
+                if attenuation > 10.0:
+                    log.debug("keeping the original audio of a verified phrase")
+                    return samples
+            elif attenuation > 20.0:
+                log.info("Ignored a %.1f s phrase: voice isolation removed %.0f dB", seconds, attenuation)
                 self.events.notice("Ignored speech from someone else", "debug")
                 return None
             samples = isolated
         return samples
+
+    def _check_wake(self, samples: np.ndarray) -> None:
+        s = self.settings
+        if len(samples) > 8 * SAMPLE_RATE:
+            return
+        heard = self._transcriber.transcribe_wake(samples, s.wake.phrase)
+        matched, remainder, score = textproc.match_wake_phrase(heard, s.wake.phrase, s.wake.sensitivity)
+        log.debug("wake check %r -> %s (%.2f)", heard, matched, score)
+        if not matched:
+            return
+        # "Only my voice" is checked after the phrase matched, so that a rejected wake phrase
+        # can be reported. Voice isolation is not used here: on a phrase this short it often
+        # removes your own voice, and the wake check needs only to know who spoke.
+        if s.speaker.verify and speaker.is_enrolled():
+            ok, vscore = self._verify_voice(samples)
+            if not ok:
+                log.info("Heard the wake phrase, but voice match %.2f is below the threshold", vscore)
+                now = time.monotonic()
+                if now - self._wake_warned_at > 120:
+                    self._wake_warned_at = now
+                    self.events.notice(
+                        f"Heard “{s.wake.phrase}”, but it did not sound like your registered "
+                        f"voice (match {vscore:.2f}). If it was you, register your voice again with the "
+                        "microphone you use now.", "warn")
+                return
+        self.start_listening(source="wake")
+        if len(remainder.split()) >= 2:
+            self._dictate(remainder, "", "offline:wake")
 
     def _handle_phrase(self, phrase: _Phrase) -> None:
         samples = phrase.samples
@@ -428,21 +485,15 @@ class Engine:
         if phrase.state == State.SLEEPING and self._state != State.SLEEPING:
             return  # wake-word audio that is no longer relevant
         s = self.settings
+        log.debug("%s phrase: %.1f s, level %.0f dB", phrase.state.value, len(samples) / SAMPLE_RATE,
+                  audio.rms_db(samples))
         if s.audio.normalize_volume:
             samples = audio.normalize(samples)
+        if phrase.state == State.SLEEPING:
+            self._check_wake(samples)
+            return
         gated = self._voice_gate(samples)
         if gated is None:
-            return
-        if phrase.state == State.SLEEPING:
-            if len(gated) > 8 * SAMPLE_RATE:
-                return
-            heard = self._transcriber.transcribe_wake(gated, s.wake.phrase)
-            matched, remainder, score = textproc.match_wake_phrase(heard, s.wake.phrase, s.wake.sensitivity)
-            log.debug("wake check %r -> %s (%.2f)", heard, matched, score)
-            if matched:
-                self.start_listening(source="wake")
-                if len(remainder.split()) >= 2:
-                    self._dictate(remainder, "", "offline:wake")
             return
         result = self._transcriber.transcribe(gated, self._context)
         text = result.text

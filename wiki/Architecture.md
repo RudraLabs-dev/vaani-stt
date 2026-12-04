@@ -9,9 +9,9 @@ where each part lives in the code.
 mic (PipeWire / PulseAudio / PortAudio)
   → noise suppression (GTCRN / DPDFNet)                     vaani/dsp.py
   → speech detection (Silero VAD) → phrase                  vaani/dsp.py
-  → only-my-voice gate (CAM++ check, optional VoxLock)      vaani/speaker.py
-  → waiting?   → wake-phrase check (Whisper tiny) → start listening
-  → listening? → speech-to-text (online API ⇄ local faster-whisper)   vaani/asr.py
+  → waiting?   → wake-phrase check (Whisper tiny) → my voice? (CAM++) → start listening
+  → listening? → only-my-voice gate (CAM++ check, optional VoxLock)   vaani/speaker.py
+               → speech-to-text (online API ⇄ local faster-whisper)   vaani/asr.py
   → voice commands / spoken punctuation                     vaani/textproc.py
   → grammar (rules → Claude / LanguageTool / Ollama)        vaani/grammar.py
   → type into the focused app (portal / ydotool / wtype / xdotool / clipboard)   vaani/typer.py
@@ -60,10 +60,14 @@ speech. On stop, any half-finished phrase is flushed and still typed.
 
 1. Drop phrases shorter than 0.35 s, and wake-check audio that arrived after the state changed.
 2. Normalise the volume (optional).
-3. Voice gate: verification drops other speakers; isolation removes other voices, and drops
-   the phrase if almost nothing is left.
-4. **Sleeping:** run the wake model with the phrase as *hotwords* (as an initial prompt,
-   Whisper would drop it from “wake up, send …”), fuzzy-match it, and type any remainder.
+3. **Sleeping** (`_check_wake`): run the wake model with the phrase as *hotwords* (as an
+   initial prompt, Whisper would drop it from “wake up, send …”) and fuzzy-match it. Only
+   on a match, verify the speaker (no isolation: it removes too much of a short phrase),
+   and report a rejected wake phrase. Then start listening and type any remainder.
+4. **Listening**, voice gate (`_voice_gate`): verification drops other speakers, and three
+   drops in a row raise a warning. Isolation removes other voices; when it removes more than
+   10 dB of a verified phrase the original audio is kept, and with isolation alone a phrase
+   that loses more than 20 dB is dropped.
 5. **Listening:** recognise with `Transcriber`. A short phrase that is not a command gets a
    second, command-biased local pass.
 6. `_dictate`: a whole-phrase command runs, otherwise spoken punctuation → grammar →

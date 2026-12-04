@@ -20,7 +20,9 @@ Use one of these:
 You read five short sentences aloud, in English and Hinglish, one after the other. For a
 good voice print:
 
-- use the microphone and the room you normally dictate in;
+- use the microphone and the room you normally dictate in. A voice print made with one
+  microphone (say, a headset) often does not match the same voice through another (say, the
+  laptop's built-in microphone). **When you change microphones, register again;**
 - speak in your normal dictation voice, not louder or slower;
 - keep background noise and other people quiet while recording.
 
@@ -38,10 +40,15 @@ Turn on **Settings → My voice → Ignore phrases spoken by other people**, or 
 Each phrase is compared with your voice print. Phrases whose match score is below the
 **match threshold** (0.40 by default) are dropped and not typed.
 
+Short phrases are harder to recognise, so phrases under one second get a slightly lower
+threshold. When three phrases in a row are dropped, Vaani shows a notification, because
+this usually means your own voice no longer matches. Each dropped phrase is also written to
+the log with its match score.
+
 Use **Test: say a sentence (4 s)** to see your own match score:
 
-- **Your own phrases are ignored:** lower the threshold, or register again with the
-  microphone you use now.
+- **Your own phrases are ignored:** register again with the microphone you use now. If that
+  does not help, lower the threshold.
 - **Other people still get typed:** raise the threshold.
 
 ## 3. Voice isolation (optional)
@@ -49,16 +56,25 @@ Use **Test: say a sentence (4 s)** to see your own match score:
 Turn on **Settings → My voice → Remove other voices from my speech (voice isolation)**.
 
 VoxLock uses a sample of your voice to keep only your speech in each phrase, removing
-other voices and noise before recognition. If isolation removes almost everything (more than
-20 dB), the phrase is treated as someone else's speech and dropped.
+other voices and noise before recognition.
+
+- With *Ignore phrases spoken by other people* also on, verification decides whose phrase it
+  is. If isolation then removes most of a phrase that passed verification (more than 10 dB),
+  it removed your own voice, which happens with short phrases and after a change of
+  microphone. Vaani then uses the phrase without isolation.
+- With isolation alone, a phrase from which isolation removes almost everything (more than
+  20 dB) is treated as someone else's speech and dropped.
 
 The VoxLock model is about 70 MB and uses more CPU than verification. It helps most when
 people talk at the same time as you.
 
 ## With the wake phrase
 
-The voice check runs before the [Wake Phrase](Wake-Phrase) check, so with verification on,
-only you can wake Vaani.
+With verification on, only you can wake Vaani. When Vaani hears the
+[Wake Phrase](Wake-Phrase), it checks the voice. If the voice does not match, Vaani stays
+asleep and shows a notification (at most every two minutes), so you know why. Voice
+isolation is not used for the wake phrase, because on a phrase that short it often removes
+your own voice.
 
 ## Your voice data
 

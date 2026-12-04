@@ -58,8 +58,10 @@ See [Only My Voice](Only-My-Voice).
 
 ## My own speech is ignored
 
-- With voice verification on, lower the match threshold, or register again with the
-  microphone and room you use now.
+- With voice verification on, register your voice again with the microphone and room you
+  use now. A voice print made with a headset often does not match the built-in microphone.
+  The log shows the match score of every dropped phrase. If registering again does not
+  help, lower the match threshold.
 - In a quiet voice, lower **Speech detection threshold** (Settings → Audio & noise).
 
 ## Phrases are cut in the middle

@@ -163,9 +163,9 @@ to offline for a while without interrupting you.
 
 ```
 mic (PipeWire) → noise suppression → speech detection (Silero VAD) → phrase
-   → only-my-voice gate (CAM++ speaker check, optional VoxLock isolation)
-   → waiting? → wake-phrase check (Whisper tiny) → start listening
-   → listening? → speech-to-text (online Whisper API ⇄ local faster-whisper)
+   → waiting? → wake-phrase check (Whisper tiny) → is it my voice? (CAM++) → start listening
+   → listening? → only-my-voice gate (CAM++ speaker check, optional VoxLock isolation)
+   → speech-to-text (online Whisper API ⇄ local faster-whisper)
    → voice commands / spoken punctuation → grammar (rules → Claude/LanguageTool/Ollama)
    → type into the focused app (portal / ydotool / wtype / xdotool / clipboard)
 ```
