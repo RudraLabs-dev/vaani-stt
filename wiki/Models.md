@@ -27,18 +27,30 @@ Speech recognition uses [faster-whisper](https://github.com/SYSTRAN/faster-whisp
 | Model | Size | Notes |
 |---|---|---|
 | `tiny` | ~75 MB | Fastest, least accurate. The default wake-phrase model |
-| `base` (default) | ~145 MB | Fast. Good on a 4-core laptop CPU |
-| `small` | ~480 MB | Clearly more accurate, but ran at about 0.7× real time on a 4-core CPU |
+| `base` | ~145 MB | Fast. Good for English. Writes Hindi mostly in Roman letters, with many mistakes |
+| `small` | ~480 MB | More accurate, and writes Hindi in Devanagari. Takes 3 to 4 times as long as `base` |
 | `medium` | ~1.5 GB | Accurate, slow on a CPU |
 | `large-v3-turbo` | ~1.6 GB | The best quality. Needs a strong CPU or a GPU |
 | `distil-small.en` | | English only, fast |
 
-Pick the model in **Settings → Speech → Model**. **Download** fetches it right away;
-otherwise it downloads the first time it is needed, and Vaani shows a notice while it does.
+### Automatic choice
 
-Choosing a size:
+The default is *Automatic*. The installer times one sentence with `base`, using 2, 4 and 8 CPU
+threads as far as the processor has them. Vaani then uses the fastest number of threads (more
+are not always faster: in one virtual machine, 4 threads took over four times as long as 2).
+It uses `small` if a sentence should take at most 3 seconds with it, and the computer has at
+least 4 GB of memory and 1.5 GB of free disk. Otherwise it uses `base`. If `small` cannot be
+downloaded, Vaani works with `base` and tries again when it starts.
 
-- Start with `base`. If it is fast enough and you want better accuracy, try `small`.
+`vaani doctor` shows the result. After a hardware change Vaani measures again by itself; to do
+it by hand, run `vaani download --measure`.
+
+### Your own choice
+
+Pick the model in **Settings → Speech → Model**. **Download** fetches it right away; otherwise
+it downloads after you save, and Vaani goes on with `base` until it is there.
+
+- If *Automatic* chose `base` and you want better accuracy, try `small`.
 - For Hindi and other Indian languages, bigger models are noticeably better.
 - If your CPU is slow, use hybrid mode with an online provider instead of a bigger model:
   see [Online Services](Online-Services).

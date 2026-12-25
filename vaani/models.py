@@ -8,6 +8,7 @@ when a checksum is pinned, written to ``*.part`` first, then renamed.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import logging
 import shutil
@@ -17,7 +18,7 @@ import threading
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Iterator, Optional
 
 from . import paths
 
@@ -165,16 +166,47 @@ def whisper_available(size: str) -> bool:
         return False
 
 
-def ensure_whisper(size: str) -> str:
+def ensure_whisper(size: str, progress: Optional[ProgressFn] = None) -> str:
     """Download (if needed) and return the local directory of a Whisper model."""
-    from faster_whisper.utils import download_model
+    from faster_whisper import utils
 
     whisper_root().mkdir(parents=True, exist_ok=True)
     try:  # offline first: never touch the network when the model is already here
-        return download_model(size, local_files_only=True, cache_dir=str(whisper_root()))
+        return utils.download_model(size, local_files_only=True, cache_dir=str(whisper_root()))
     except Exception:
         log.info("Downloading Whisper model '%s' (first use)", size)
-        return download_model(size, cache_dir=str(whisper_root()))
+    with _report_bytes(utils, progress):
+        return utils.download_model(size, cache_dir=str(whisper_root()))
+
+
+@contextlib.contextmanager
+def _report_bytes(utils: Any, progress: Optional[ProgressFn]) -> Iterator[None]:
+    """Tell ``progress`` how far faster-whisper's downloads are; by itself it shows nothing.
+
+    It hands Hugging Face a silent progress bar class. This one is silent too, but reports.
+    There is one bar for received and one for written bytes: the one that is ahead counts."""
+    silent = utils.disabled_tqdm
+    done = total = 0
+
+    class Reporter(silent):  # type: ignore[misc, valid-type]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.counts_bytes = kwargs.get("unit") == "B"
+            self.done = 0
+
+        def update(self, n: Optional[float] = 1) -> None:
+            nonlocal done, total
+            self.done += int(n or 0)
+            if self.counts_bytes and progress is not None:
+                done, total = max(done, self.done), max(total, int(self.total or 0))
+                progress(done, total)
+
+    if progress is not None:
+        utils.disabled_tqdm = Reporter
+    try:
+        yield
+    finally:
+        utils.disabled_tqdm = silent
 
 
 def voxlock_files() -> tuple[Path, Path]:

@@ -279,10 +279,10 @@ class SoundDeviceCapture(AudioCapture):
     @classmethod
     def available(cls) -> bool:
         try:
-            import sounddevice  # noqa: F401  (raises OSError if libportaudio is missing)
+            import sounddevice  # noqa: F401
 
             return True
-        except (ImportError, OSError):
+        except Exception:  # not installed, no libportaudio, or its own error without a sound server
             return False
 
     def start(self) -> None:

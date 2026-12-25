@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from vaani import SAMPLE_RATE, audio, config, speaker
+from vaani import SAMPLE_RATE, audio, config, models, speaker
+from vaani import engine as engine_mod
 from vaani.engine import Engine, EngineEvents, State, _Phrase
 from vaani.typer import Typer
 
@@ -95,11 +96,78 @@ def phrase(state, seconds=1.0):
     return _Phrase((0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32), state)
 
 
+@pytest.fixture
+def downloads(monkeypatch, make):
+    """An engine that wants the 'small' model while only 'base' is there. The test sets how the
+    download ends (its exit code)."""
+    there, (eng, events) = {"base"}, make()
+    download = SimpleNamespace(code=0, terminate=lambda: setattr(download, "code", -15))
+
+    def wait():
+        if download.code == 0:
+            there.add("small")
+        return download.code
+
+    download.wait = wait
+    eng.settings.asr.offline_model = "small"
+    eng._transcriber = SimpleNamespace(update=lambda settings: eng.transcribed.append(sorted(there)))
+    monkeypatch.setattr(models, "whisper_available", lambda size: size in there)
+    monkeypatch.setattr(engine_mod.subprocess, "Popen", lambda command, **_: download)
+    waiting = []
+    monkeypatch.setattr(engine_mod.threading, "Thread",
+                        lambda target, args, **_: SimpleNamespace(start=lambda: waiting.append((target, args))))
+    download.finish = lambda: [target(*args) for target, args in waiting]
+    return eng, events, download
+
+
+def test_a_missing_model_is_downloaded_in_the_background(downloads):
+    eng, events, download = downloads
+    eng._use_model()
+    eng._use_model()  # settings saved again meanwhile: no second download
+    download.finish()
+    eng._task_q.get_nowait()[1]()  # what the download leaves for the worker
+    assert eng.transcribed == [["base"], ["base"], ["base", "small"]]
+    assert "is ready" in events.notices[-1][1] and eng._task_q.empty()
+
+
+def test_dictation_goes_on_when_the_download_fails(downloads):
+    eng, events, download = downloads
+    download.code = 1
+    eng._use_model()
+    download.finish()
+    assert "Could not download" in events.warnings()[0]
+    assert eng._task_q.empty() and eng._download is None
+
+
+def test_quitting_stops_the_download(downloads):
+    eng, events, download = downloads
+    eng._use_model()
+    eng.shutdown()
+    download.finish()
+    assert download.code == -15 and not events.warnings()
+
+
 def test_wake_phrase_wakes_without_voice_isolation(make):
     eng, events = make(heard="Wake up.", score=0.45, attenuation=30.0)
     eng._handle_phrase(phrase(State.SLEEPING))
     assert eng.state == State.LISTENING
     assert eng._isolator.calls == 0, "isolation removes your own voice from short phrases"
+
+
+def test_not_busy_once_the_phrases_are_done(make):
+    eng, events = make(heard="Wake up.")
+    seen = []
+
+    def busy(value):
+        seen.append(value)
+        if len(seen) == 4:
+            eng._task_q.put(("quit",))
+
+    events.busy = busy
+    for _ in range(2):
+        eng._task_q.put(("phrase", phrase(State.SLEEPING)))
+    eng._worker_loop()  # waking up leaves another task behind, which is no reason to look busy
+    assert seen == [True, True, True, False]
 
 
 def test_rejected_wake_phrase_is_reported(make):

@@ -50,6 +50,9 @@ vaani shortcut --binding '<Control><Super>v'
 # Get everything for fully offline use, including the "small" Whisper model
 vaani download --all --whisper base small tiny
 
+# Check again how fast this computer is, for the automatic choice of the model
+vaani download --measure
+
 # Test recognition on a recording, offline, with the "small" model
 vaani transcribe meeting.wav --offline --model small
 

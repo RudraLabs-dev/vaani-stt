@@ -50,6 +50,21 @@ def test_settings_window_gives_back_what_it_got(dialog):
     assert "&lt;Control&gt;&lt;Super&gt;h" in dialog.shortcut_note.text()
 
 
+def test_languages_to_choose_from(dialog):
+    from PySide6.QtWidgets import QCheckBox
+
+    boxes = {box.text(): box for box in dialog.findChildren(QCheckBox)}
+    hindi, french = boxes[config.LANGUAGES["hi"]], boxes[config.LANGUAGES["fr"]]
+    assert hindi.isChecked() and hindi.isEnabled()
+    hindi.setChecked(False)
+    french.setChecked(True)
+    assert "fr" in dialog.collect().general.languages and "hi" not in dialog.collect().general.languages
+    for name in config.LANGUAGES.values():
+        if name in boxes:
+            boxes[name].setChecked(False)
+    assert dialog.collect().general.languages == config.default_languages(), "at least one language is needed"
+
+
 def test_remove_selected_words(dialog):
     table = dialog.repl_table
     for row in (0, 2):
