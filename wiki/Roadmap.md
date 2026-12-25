@@ -1,8 +1,9 @@
 # Roadmap
 
-Vaani is at **0.x**: a working app, installed from source or from a GitHub release, tested
-on Ubuntu 24.04 and 26.04 with GNOME on Wayland. The full plan, with reasons and open
-decisions, is in
+Vaani is at **0.x**: a working app, installed from source or from a GitHub release. Voice
+typing is tested on Ubuntu 24.04 and 26.04 with GNOME on Wayland. On KDE Plasma, Xfce, MATE,
+Cinnamon, LXQt and Budgie, pinning to the panel is tested, but voice typing is not yet
+([Desktop Support](Desktop-Support)). The full plan, with reasons and open decisions, is in
 [docs/RELEASE_PLAN.md](https://github.com/RudraLabs-dev/vaani-stt/blob/main/docs/RELEASE_PLAN.md).
 
 ## Milestones
