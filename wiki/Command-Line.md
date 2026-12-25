@@ -24,8 +24,9 @@ vaani [--debug] [--version] <command> [options]
 | `vaani enroll [--seconds N]` | Registers your voice in the terminal: five sentences, N seconds each (default 5) |
 | `vaani transcribe FILE… [--offline] [--model SIZE]` | Runs the whole pipeline, except typing, on WAV files and prints one JSON line per phrase |
 | `vaani download [--all] [--whisper SIZE…]` | Downloads models for offline use |
-| `vaani shortcut [--binding KEYS] [--remove] [--force]` | Sets up the GNOME keyboard shortcut |
-| `vaani install [--autostart]` | Adds the launcher, icon and shortcut for this user; `--autostart` also starts Vaani at login |
+| `vaani shortcut [--binding KEYS] [--remove] [--force]` | Sets up the keyboard shortcut (GNOME and Budgie; elsewhere it prints the steps) |
+| `vaani dock [--remove]` | Pins Vaani to the dock, taskbar or panel, or unpins it. See [Desktop Support](Desktop-Support#dock-taskbar-or-panel) |
+| `vaani install [--autostart]` | Adds the launcher, icon, dock icon and shortcut for this user; `--autostart` also starts Vaani at login |
 | `vaani doctor [--mic]` | Checks the microphone, typing methods, models and keys; `--mic` also records a 3-second test |
 
 `toggle`, `start` and `settings` start Vaani first if it is not running, so the shortcut
@@ -43,7 +44,7 @@ vaani status
 # {"state": "listening", "mode": "hybrid", "typing": "portal", "online_asr": true,
 #  "voice_enrolled": false, "grammar_engine": "rules", "last_error": ""}
 
-# Use Ctrl+Super+V instead of Ctrl+Super+H (GNOME)
+# Use Ctrl+Super+V instead of Ctrl+Super+H (GNOME and Budgie)
 vaani shortcut --binding '<Control><Super>v'
 
 # Get everything for fully offline use, including the "small" Whisper model
@@ -88,5 +89,5 @@ See [Models](Models).
 
 ## Exit status
 
-`0` on success, `1` on errors (including “not running”, and `vaani shortcut` on a
-non-GNOME desktop, where it prints the manual steps instead).
+`0` on success, `1` on errors. That includes “not running”, a download that failed, and
+`vaani shortcut` and `vaani dock` on a desktop where you have to do it by hand (they say how).

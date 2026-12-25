@@ -32,13 +32,13 @@ The log is `~/.local/state/vaani/vaani.log`. For more detail, quit Vaani and sta
 
 ## Hindi, emoji or accents come out wrong
 
-These are pasted through the clipboard. Install `wl-clipboard` (or `libxcb-cursor0`)
-with `./scripts/install-system-deps.sh`. In terminals, set **Settings → Typing → Paste shortcut**
+These are pasted through the clipboard. Install `wl-clipboard` with
+`./scripts/install-system-deps.sh`. In terminals, set **Settings → Typing → Paste shortcut**
 to Ctrl+Shift+V.
 
 ## The shortcut does nothing
 
-- GNOME: run `vaani shortcut`. It reports when another shortcut already uses the keys.
+- GNOME and Budgie: run `vaani shortcut`. It reports when another shortcut already uses the keys.
   Choose others with `vaani shortcut --binding '<Control><Super>v'`.
 - Other desktops: the shortcut must be added by hand: see
   [Desktop Support](Desktop-Support#other-desktops). Use the full path to `vaani` if
@@ -47,7 +47,8 @@ to Ctrl+Shift+V.
 
 ## The voice bar does not float, or takes focus
 
-On Wayland it needs XWayland, which needs `libxcb-cursor0`. Without it, Vaani shows only the
+On Wayland it needs XWayland, which needs the XWayland libraries from
+`install-system-deps.sh`. Without them, Vaani shows only the
 tray icon while you dictate. You can still open the bar from the tray.
 
 ## Other people's speech gets typed

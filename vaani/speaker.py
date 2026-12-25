@@ -12,8 +12,8 @@ never uploaded, even in online mode.
 
 from __future__ import annotations
 
+import io
 import logging
-import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,10 +67,9 @@ class VoicePrint:
 
     def save(self) -> None:
         paths.ensure_dirs()
-        path = _voiceprint_file()
-        with open(path, "wb") as fh:
-            np.savez(fh, embeddings=self.embeddings, centroid=self.centroid)
-        os.chmod(path, 0o600)
+        data = io.BytesIO()
+        np.savez(data, embeddings=self.embeddings, centroid=self.centroid)
+        paths.write_file(_voiceprint_file(), data.getvalue(), private=True)
 
     def consistency(self) -> float:
         """Mean pairwise similarity of the enrollment takes (low = noisy enrollment)."""
@@ -130,8 +129,7 @@ class SpeakerVerifier:
         vp.save()
         # VoxLock picks the loudest 3 s within the first 30 s of the sample.
         sample = np.concatenate([audio.normalize(t) for t in takes])[: 30 * SAMPLE_RATE]
-        audio.write_wav(voice_sample_file(), sample)
-        os.chmod(voice_sample_file(), 0o600)
+        paths.write_file(voice_sample_file(), audio.to_wav_bytes(sample), private=True)
         self.voiceprint = vp
         return vp
 

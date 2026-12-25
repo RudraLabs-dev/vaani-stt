@@ -25,7 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from . import textproc
 from .config import GrammarSettings, Settings
@@ -58,7 +58,7 @@ class GrammarCorrector:
 
     def __init__(self, settings: Settings) -> None:
         self._down_until: dict[str, float] = {}
-        self._client = None
+        self._client: Any = None  # anthropic.Anthropic, once Claude is used
         self._client_key: Optional[str] = None
         self._ollama_ok: tuple[float, bool] = (0.0, False)
         self.last_engine = "rules"
@@ -140,21 +140,21 @@ class GrammarCorrector:
         g = self.settings.grammar
         key = g.claude_api_key.strip() or None
         if self._client is None or self._client_key != key:
-            kwargs = {"timeout": 12.0, "max_retries": 1}
+            kwargs: dict[str, Any] = {"timeout": 12.0, "max_retries": 1}
             if key:
                 kwargs["api_key"] = key
             self._client = anthropic.Anthropic(**kwargs)  # else: ANTHROPIC_API_KEY or `ant auth login`
             self._client_key = key
         model = g.claude_model.strip() or "claude-opus-5-5"
-        request = dict(
-            model=model,
-            max_tokens=2048,
-            system=_SYSTEM_PROMPT + _STYLE.get(g.style, ""),
-            messages=[{
+        request: dict[str, Any] = {
+            "model": model,
+            "max_tokens": 2048,
+            "system": _SYSTEM_PROMPT + _STYLE.get(g.style, ""),
+            "messages": [{
                 "role": "user",
                 "content": f"<context>{context[-400:]}</context>\n<dictation>{text}</dictation>",
             }],
-        )
+        }
         if model.startswith(_EFFORT_MODELS):
             request["output_config"] = {"effort": "low"}  # short edits: keep latency low
         try:
@@ -166,7 +166,8 @@ class GrammarCorrector:
                 resp = self._client.messages.create(**request)
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
             self._down_until["claude"] = time.monotonic() + 3600  # don't retry bad credentials every phrase
-            raise RuntimeError("Claude credentials missing or invalid (run `ant auth login` or set an API key)") from exc
+            raise RuntimeError("Claude credentials missing or invalid (run `ant auth login` or "
+                               "set an API key)") from exc
         if resp.stop_reason == "refusal":
             return None
         out = "".join(b.text for b in resp.content if b.type == "text").strip()

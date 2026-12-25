@@ -25,7 +25,8 @@ import subprocess
 import threading
 import time
 from abc import ABC, abstractmethod
-from typing import Callable, Optional
+from pathlib import Path
+from typing import Any, Callable, Optional
 
 from . import paths
 
@@ -36,7 +37,15 @@ ClipboardGetFn = Callable[[], Optional[str]]
 
 
 def session_type() -> str:
-    return (os.environ.get("XDG_SESSION_TYPE") or ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11")).lower()
+    """"wayland" or "x11", or what the session calls itself if there is no display at all.
+
+    A desktop started with `startx` calls itself "tty", so then the display decides."""
+    name = (os.environ.get("XDG_SESSION_TYPE") or "").lower()
+    if name in ("wayland", "x11"):
+        return name
+    if os.environ.get("WAYLAND_DISPLAY"):
+        return "wayland"
+    return "x11" if os.environ.get("DISPLAY") else name or "x11"
 
 
 def desktop() -> str:
@@ -106,11 +115,11 @@ class Clipboard:
         cmd = cls._get_cmd()
         if cmd:
             try:
-                r = subprocess.run(cmd, capture_output=True, timeout=2)
+                r = subprocess.run(cmd, capture_output=True, timeout=2, check=False)
                 if r.returncode == 0:
                     return r.stdout.decode("utf-8", errors="replace")
             except (OSError, subprocess.SubprocessError):
-                pass
+                log.debug("clipboard command failed", exc_info=True)
         if cls.qt_getter:
             return cls.qt_getter()
         return None
@@ -126,6 +135,11 @@ class Typer(ABC):
     def __init__(self, key_delay_ms: int = 4, paste_shortcut: str = "ctrl+v") -> None:
         self.key_delay_ms = key_delay_ms
         self.paste_shortcut = paste_shortcut
+
+    @staticmethod
+    def available() -> bool:
+        """True if this backend can type in this session."""
+        return True
 
     def prepare(self) -> None:
         """Called before the first use (may ask the user for permission)."""
@@ -241,7 +255,7 @@ class PortalTyper(Typer):
 
     def __init__(self, key_delay_ms: int = 4, paste_shortcut: str = "ctrl+v") -> None:
         super().__init__(key_delay_ms, paste_shortcut)
-        self._conn = None
+        self._conn: Any = None  # jeepney.io.blocking.DBusConnection
         self._session: Optional[str] = None
         self._lock = threading.Lock()
 
@@ -252,7 +266,7 @@ class PortalTyper(Typer):
         return portal_version() >= 1
 
     @staticmethod
-    def _token_file():
+    def _token_file() -> Path:
         return paths.data_dir() / "portal_restore_token"
 
     def prepare(self) -> None:
@@ -262,15 +276,18 @@ class PortalTyper(Typer):
 
     def close(self) -> None:
         with self._lock:
-            if self._conn is not None:
-                try:
-                    self._conn.close()
-                except Exception:
-                    pass
-            self._conn, self._session = None, None
+            self._disconnect()
 
     # -- D-Bus plumbing ---------------------------------------------------
-    def _portal_call(self, method: str, signature: str, body: tuple, timeout: float = 10):
+    def _disconnect(self) -> None:
+        conn, self._conn, self._session = self._conn, None, None
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:  # the other side may be gone already
+                log.debug("Could not close the portal connection", exc_info=True)
+
+    def _portal_call(self, method: str, signature: str, body: tuple, timeout: float = 10) -> Any:
         from jeepney import DBusAddress, new_method_call
 
         addr = DBusAddress("/org/freedesktop/portal/desktop", bus_name="org.freedesktop.portal.Desktop",
@@ -305,11 +322,19 @@ class PortalTyper(Typer):
         from jeepney.io.blocking import open_dbus_connection
 
         self._conn = open_dbus_connection(bus="SESSION")
+        try:
+            self._session = self._ask_for_keyboard()
+        except BaseException:
+            self._disconnect()
+            raise
+
+    def _ask_for_keyboard(self) -> str:
+        """Start a portal session that may type, and return its name."""
         res = self._request("CreateSession", "a{sv}", lambda tok: (
             {"handle_token": ("s", tok), "session_handle_token": ("s", tok + "_s")},))
-        session = res["session_handle"]
+        session: str = res["session_handle"]
 
-        options = {"types": ("u", self._DEVICE_KEYBOARD)}
+        options: dict[str, tuple[str, Any]] = {"types": ("u", self._DEVICE_KEYBOARD)}
         token_file = self._token_file()
         if portal_version() >= 2:  # remembering the permission needs RemoteDesktop v2 (portal 1.17+)
             options["persist_mode"] = ("u", self._PERSIST_UNTIL_REVOKED)
@@ -323,10 +348,8 @@ class PortalTyper(Typer):
         started = self._request("Start", "osa{sv}", lambda tok: (session, "", {"handle_token": ("s", tok)}),
                                 timeout=180)
         if started.get("restore_token"):
-            token_file.parent.mkdir(parents=True, exist_ok=True)
-            token_file.write_text(started["restore_token"])
-            os.chmod(token_file, 0o600)
-        self._session = session
+            paths.write_file(token_file, started["restore_token"], private=True)
+        return session
 
     def _keysym(self, keysym: int, pressed: bool) -> None:
         self._portal_call("NotifyKeyboardKeysym", "oa{sv}iu", (self._session, {}, keysym, 1 if pressed else 0))
@@ -349,7 +372,7 @@ class PortalTyper(Typer):
                     if attempt == 2:
                         raise
                     log.info("Portal session lost; reconnecting")
-                    self._conn, self._session = None, None
+                    self._disconnect()
 
     # -- Typer API --------------------------------------------------------
     def type_text(self, text: str) -> None:
@@ -374,7 +397,12 @@ class PortalTyper(Typer):
 
     def press(self, key: str, count: int = 1) -> None:
         sym = self._KEYSYMS[key]
-        self._with_session(lambda: [self._tap(sym) for _ in range(count)])
+
+        def run() -> None:
+            for _ in range(count):
+                self._tap(sym)
+
+        self._with_session(run)
 
     def _send_paste_shortcut(self) -> None:
         k = self._KEYSYMS
@@ -402,6 +430,10 @@ class ClipboardTyper(Typer):
     def __init__(self, key_delay_ms: int = 4, paste_shortcut: str = "ctrl+v") -> None:
         super().__init__(key_delay_ms, paste_shortcut)
         self._buffer = ""
+
+    @staticmethod
+    def available() -> bool:
+        return Clipboard.available()
 
     def type_text(self, text: str) -> None:
         self._buffer = (self._buffer + text)[-5000:]
@@ -439,7 +471,9 @@ def portal_version() -> int:
         return 0
 
 
-_BACKENDS = {"portal": PortalTyper, "ydotool": YdotoolTyper, "wtype": WtypeTyper, "xdotool": XdotoolTyper}
+_BACKENDS: dict[str, type[Typer]] = {
+    "portal": PortalTyper, "ydotool": YdotoolTyper, "wtype": WtypeTyper, "xdotool": XdotoolTyper,
+}
 
 
 def auto_backend() -> str:
@@ -455,7 +489,7 @@ def auto_backend() -> str:
 
 def create_typer(method: str, key_delay_ms: int = 4, paste_shortcut: str = "ctrl+v") -> Typer:
     name = auto_backend() if method == "auto" else method
-    cls = _BACKENDS.get(name, ClipboardTyper)
+    cls: type[Typer] = _BACKENDS.get(name, ClipboardTyper)
     if cls is not ClipboardTyper and not cls.available():
         log.warning("Typing backend %s is not available here; falling back to clipboard", name)
         cls = ClipboardTyper
@@ -464,5 +498,5 @@ def create_typer(method: str, key_delay_ms: int = 4, paste_shortcut: str = "ctrl
 
 def backend_report() -> dict[str, bool]:
     report = {name: cls.available() for name, cls in _BACKENDS.items()}
-    report["clipboard"] = Clipboard.available()
+    report["clipboard"] = ClipboardTyper.available()
     return report

@@ -69,10 +69,8 @@ class Engine:
         self._task_q: queue.Queue = queue.Queue()
         self._capture: Optional[audio.AudioCapture] = None
         self._taps: list[Callable[[np.ndarray], None]] = []
-        self._dsp_dirty = True
+        self._dsp_dirty = False  # the audio settings changed, the DSP thread must follow
         self._flush_requested = False
-        self._denoiser: Optional[StreamingDenoiser] = None
-        self._detector: Optional[PhraseDetector] = None
         self._verifier: Optional[speaker.SpeakerVerifier] = None
         self._isolator: Optional[speaker.VoiceIsolator] = None
         self._transcriber = Transcriber(self.settings)
@@ -176,7 +174,8 @@ class Engine:
                     self._task_q.put(("call", typer.close))
             if old.wake.enabled != new.wake.enabled and self._state != State.LISTENING:
                 self._enter_idle()
-        self._task_q.put(("call", lambda: (self._transcriber.update(new), self._grammar.update(new))))
+        self._task_q.put(("call", lambda: self._transcriber.update(new)))
+        self._task_q.put(("call", lambda: self._grammar.update(new)))
         if old.speaker != new.speaker:
             self._task_q.put(("call", self._reset_voice_components))
 
@@ -263,34 +262,39 @@ class Engine:
         self.events.notice(message, "error")
 
     # -- DSP thread -------------------------------------------------------
-    def _build_dsp(self) -> None:
-        a = self.settings.audio
+    def _build_dsp(self) -> tuple[StreamingDenoiser, PhraseDetector]:
         self._dsp_dirty = False
+        a = self.settings.audio
         try:
-            self._denoiser = StreamingDenoiser(a.noise_suppression)
+            denoiser = StreamingDenoiser(a.noise_suppression)
         except Exception as exc:
-            self._denoiser = StreamingDenoiser("off")
+            denoiser = StreamingDenoiser("off")
             self._error(f"Noise suppression unavailable: {exc}")
-        self._detector = PhraseDetector(a.vad_threshold, a.end_silence_ms, a.max_phrase_sec)
+        return denoiser, PhraseDetector(a.vad_threshold, a.end_silence_ms, a.max_phrase_sec)
 
     def _dsp_loop(self) -> None:
+        dsp: Optional[tuple[StreamingDenoiser, PhraseDetector]] = None
         while self._running:
             try:
                 chunk, captured_state = self._audio_q.get(timeout=0.1)
             except queue.Empty:
                 chunk, captured_state = None, State.OFF
             try:
-                if self._dsp_dirty or self._detector is None:
-                    self._build_dsp()
+                if dsp is None or self._dsp_dirty:
+                    dsp = self._build_dsp()
+                denoiser, detector = dsp
                 if self._flush_requested:
                     self._flush_requested = False
-                    for phrase in self._detector.flush():
+                    for phrase in detector.flush():
                         self._task_q.put(("phrase", _Phrase(phrase, State.LISTENING)))
-                    self._denoiser.reset()
+                    denoiser.reset()
                     if self._state == State.OFF and not self._taps:
                         self._set_mic(False)
                 if chunk is not None and captured_state != State.OFF:
-                    self._process_chunk(chunk, captured_state)
+                    phrases = detector.accept(denoiser.process(chunk))
+                    self._report_level(chunk, detector.speech_active)
+                    for phrase in phrases:
+                        self._task_q.put(("phrase", _Phrase(phrase, captured_state)))
                 self._check_auto_stop()
                 self._check_mic_health()
             except Exception as exc:
@@ -298,10 +302,7 @@ class Engine:
                 log.exception("DSP failure")
                 time.sleep(0.5)
 
-    def _process_chunk(self, chunk: np.ndarray, state: State) -> None:
-        clean = self._denoiser.process(chunk)
-        phrases = self._detector.accept(clean)
-        speaking = self._detector.speech_active
+    def _report_level(self, chunk: np.ndarray, speaking: bool) -> None:
         now = time.monotonic()
         if speaking:
             self._last_activity = now
@@ -310,8 +311,6 @@ class Engine:
         if now - self._last_level_emit > 0.06:
             self._last_level_emit = now
             self.events.level(db, speaking)
-        for p in phrases:
-            self._task_q.put(("phrase", _Phrase(p, state)))
 
     def _check_auto_stop(self) -> None:
         limit = self.settings.general.auto_stop_silence_sec
@@ -337,7 +336,7 @@ class Engine:
             self._silence_warned = True
             self.events.notice(
                 "The microphone is completely silent: it may be muted, or another input is selected. "
-                "Check Settings → Audio or the GNOME Sound settings.", "warn")
+                "Check Settings → Audio or the sound settings of your desktop.", "warn")
 
     def _mic_failed(self, cap: audio.AudioCapture, reason: str) -> None:
         with self._lock:
