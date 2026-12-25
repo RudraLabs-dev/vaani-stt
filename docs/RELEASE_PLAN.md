@@ -1,16 +1,26 @@
 # Vaani: release plan
 
-Status today (v0.1.0): a working app installed from source with
-`scripts/install.sh`. It has been tested on Ubuntu 26.04 (GNOME Wayland, Python 3.14,
+Status today (v0.1.2): a working app installed from source with
+`scripts/install.sh`. Voice typing has been tested on Ubuntu 26.04 (GNOME Wayland, Python 3.14,
 PipeWire 1.6, 4-core CPU, no GPU) and Ubuntu 24.04 (GNOME Wayland, Python 3.12,
 PipeWire 1.0, 12 cores).
 
 **Minimum supported system: Ubuntu 22.04 or newer** (Python 3.10+), with GNOME as the
-best-supported desktop. Code paths exist, but have not been tested yet, for 22.04's PulseAudio
-(`parec`), portal v1 (no remembered permission), X11 sessions (portal or xdotool) and
-non-GNOME desktops (manual shortcut). 20.04 and older are out of scope: Python 3.8, and the
-release is past standard support. This document covers how to get from
-here to a public 1.0 that people install with one click.
+best-supported desktop. 20.04 and older are out of scope: Python 3.8, and the release is past
+standard support.
+
+On the other desktops, only these parts have been tested, with each desktop's real panel in a
+test container, not in a full login session:
+
+- **Pinning to the panel:** KDE Plasma, Xfce, MATE, Cinnamon and LXQt as shipped in Ubuntu
+  22.04, 24.04 and 26.04, and Budgie in 22.04 and 26.04 (not 24.04).
+- **Automatic keyboard shortcut:** Budgie 10.10 (Ubuntu 26.04).
+
+Code paths exist, but have not been tested yet, for voice typing on those desktops (with a
+manual shortcut, except on Budgie), 22.04's PulseAudio (`parec`), portal v1 (no remembered
+permission) and X11 sessions (portal or xdotool).
+
+This document covers how to get from here to a public 1.0 that people install with one click.
 
 ## 1. Decisions to make first
 
@@ -78,8 +88,9 @@ Ordered by impact.
 
 - **CI (GitHub Actions):** done: `pytest` on Python 3.10, 3.12 and 3.14 (unit tests plus
   end-to-end engine tests, with the models cached), then the wheel and sdist build
-  (`.github/workflows/release.yml`). Still to add: ruff (it reports findings on the current
-  code) and mypy, the Flatpak build, and a UI smoke test under `QT_QPA_PLATFORM=offscreen`.
+  (`.github/workflows/release.yml`). Still to add: ruff and mypy (both are set up in
+  `pyproject.toml` and report nothing on the current code), the Flatpak build, and a UI
+  smoke test under `QT_QPA_PLATFORM=offscreen`.
 - **Test matrix:** Ubuntu 22.04 / 24.04 / 26.04, Fedora (GNOME), Kubuntu (KDE), an X11 session,
   a low-end 2-core laptop, and a machine with an NVIDIA GPU.
 - **Accuracy and latency benchmarks:** a small consented corpus (English, Hindi,
