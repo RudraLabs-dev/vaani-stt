@@ -26,7 +26,7 @@ import threading
 import wave
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 import numpy as np
 
@@ -48,6 +48,11 @@ class AudioCapture(ABC):
         self.device = device
         self.on_error = on_error  # called (from the capture thread) if the mic stops by itself
         self.error: Optional[str] = None
+
+    @classmethod
+    def available(cls) -> bool:
+        """True if this backend can record on this computer."""
+        return True
 
     @abstractmethod
     def start(self) -> None: ...
@@ -74,7 +79,7 @@ def _pw_record_has_raw() -> bool:
     """PipeWire >= 1.2 needs --raw for headerless stdout; 1.0 (Ubuntu 24.04) rejects it
     and already writes raw PCM to stdout."""
     try:
-        out = subprocess.run(["pw-record", "--help"], capture_output=True, text=True, timeout=5)
+        out = subprocess.run(["pw-record", "--help"], capture_output=True, text=True, timeout=5, check=False)
         return "--raw" in (out.stdout + out.stderr)
     except (OSError, subprocess.SubprocessError):
         return False
@@ -97,7 +102,8 @@ def sound_server() -> str:
     """'pipewire', 'pulseaudio' or '' (unknown) — the server that handles audio."""
     if shutil.which("pactl"):
         try:
-            out = subprocess.run(["pactl", "info"], capture_output=True, text=True, timeout=5, env=_c_env()).stdout
+            out = subprocess.run(["pactl", "info"], capture_output=True, text=True, timeout=5, env=_c_env(),
+                                 check=False).stdout
             m = re.search(r"^Server Name:\s*(.+)$", out, re.MULTILINE)
             if m:
                 return "pipewire" if "pipewire" in m.group(1).lower() else "pulseaudio"
@@ -153,9 +159,9 @@ class _SubprocessCapture(AudioCapture):
         Returns (leftover audio bytes, numpy dtype)."""
         if first[:4] in (b".snd", b"dns.") and len(first) >= 24:
             # Sun AU (libsndfile): ".snd" = big-endian, "dns." = little-endian header and samples
-            order = "big" if first[:4] == b".snd" else "little"
-            dtype = ">i2" if order == "big" else "<i2"
-            offset = int.from_bytes(first[4:8], order)
+            big = first[:4] == b".snd"
+            dtype = ">i2" if big else "<i2"
+            offset = int.from_bytes(first[4:8], "big" if big else "little")
             if offset > len(first):
                 self._read_exact(stream, offset - len(first))
                 return b"", dtype
@@ -183,17 +189,18 @@ class _SubprocessCapture(AudioCapture):
         try:
             self._pump(proc)
         finally:
+            code: Optional[int] = None
             try:
                 code = proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                code = None
+                log.debug("%s is still running", self.program)
             if proc.stdout is not None:
                 proc.stdout.close()
             errlog.seek(0)
             err = errlog.read().decode(errors="replace")
             errlog.close()
             if err.strip():
-                log.debug("pw-record stderr: %s", err.strip())
+                log.debug("%s stderr: %s", self.program, err.strip())
             if not self._stopping:
                 self._report(_first_line(err) or f"{self.program} exited (code {code})")
 
@@ -267,10 +274,10 @@ class SoundDeviceCapture(AudioCapture):
     def __init__(self, on_chunk: ChunkCallback, device: str = "",
                  on_error: Optional[ErrorCallback] = None) -> None:
         super().__init__(on_chunk, device, on_error)
-        self._stream = None
+        self._stream: Any = None  # sounddevice.InputStream
 
-    @staticmethod
-    def available() -> bool:
+    @classmethod
+    def available(cls) -> bool:
         try:
             import sounddevice  # noqa: F401  (raises OSError if libportaudio is missing)
 
@@ -380,7 +387,7 @@ def list_input_devices(backend: str = "auto") -> list[tuple[str, str]]:
         return _pulse_sources()
     if backend == "pipewire" and shutil.which("pw-dump"):
         try:
-            out = subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=5).stdout
+            out = subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=5, check=False).stdout
             for obj in json.loads(out or "[]"):
                 props = (obj.get("info") or {}).get("props") or {}
                 if props.get("media.class") == "Audio/Source" and props.get("node.name"):
@@ -405,7 +412,7 @@ def _pulse_sources() -> list[tuple[str, str]]:
         return []
     try:
         out = subprocess.run(["pactl", "list", "sources"], capture_output=True, text=True,
-                             timeout=5, env=_c_env()).stdout
+                             timeout=5, env=_c_env(), check=False).stdout
     except (OSError, subprocess.SubprocessError):
         log.debug("pactl list sources failed", exc_info=True)
         return []

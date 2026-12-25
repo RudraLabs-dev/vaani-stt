@@ -1,4 +1,4 @@
-"""Desktop integration: keyboard shortcut (automatic on GNOME, instructions
+"""Desktop integration: keyboard shortcut (automatic on GNOME and Budgie, instructions
 elsewhere), autostart, launcher, notifications."""
 
 from __future__ import annotations
@@ -6,19 +6,19 @@ from __future__ import annotations
 import ast
 import logging
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 from . import APP_NAME, paths
 
 log = logging.getLogger(__name__)
 
-_MEDIA_KEYS = "org.gnome.settings-daemon.plugins.media-keys"
-_CUSTOM = "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding"
-_SHORTCUT_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vaani/"
+LAUNCHER = "vaani.desktop"
 _ICON_SRC = Path(__file__).resolve().parent / "resources" / "vaani.svg"
 
 
@@ -30,97 +30,133 @@ def vaani_command() -> str:
     return f"{shlex.quote(sys.executable)} -m vaani"
 
 
-def _gsettings(*args: str) -> str:
+def gsettings(*args: str) -> str:
     return subprocess.run(["gsettings", *args], capture_output=True, text=True, timeout=5, check=True).stdout.strip()
 
 
-def _parse_list(value: str) -> list[str]:
-    value = value.strip()
-    if value.startswith("@as"):
-        value = value[3:].strip()
+def parse_list(value: str) -> list[str]:
+    """A list of texts as gsettings prints it. Raises ValueError for anything else: a list that
+    was not really read must never be written back, it would delete what the user has there."""
     try:
-        parsed = ast.literal_eval(value)
-        return [str(v) for v in parsed]
-    except (ValueError, SyntaxError):
-        return []
-
-
-# Desktops whose custom shortcuts are gnome-settings-daemon media-keys entries.
-_GSD_DESKTOPS = ("gnome", "unity", "budgie", "pantheon")
+        parsed = ast.literal_eval(value.strip().removeprefix("@as").strip())
+    except SyntaxError as exc:
+        raise ValueError(f"not a list: {value!r}") from exc
+    if not isinstance(parsed, list):
+        raise ValueError(f"not a list: {value!r}")
+    return [str(v) for v in parsed]
 
 
 def current_desktop() -> str:
     return (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower()
 
 
-def gnome_available() -> bool:
-    """True if a shortcut written to GNOME's settings will actually work here.
+# --------------------------------------------------------------------------
+# Keyboard shortcut
+# --------------------------------------------------------------------------
+
+# Desktops whose custom shortcuts are entries in the media-keys settings of GNOME.
+_GSD_DESKTOPS = ("gnome", "unity", "budgie", "pantheon")
+_GNOME_KEYS = "org.gnome.settings-daemon.plugins.media-keys"
+# Since 10.10 Budgie has its own copy of these settings, and does not read GNOME's any more.
+_BUDGIE_KEYS = "org.buddiesofbudgie.settings-daemon.plugins.media-keys"
+
+
+def _shortcut_schema() -> Optional[str]:
+    """The settings in which this desktop looks for custom shortcuts, None if Vaani cannot set one.
 
     Other desktops (Xubuntu, Kubuntu, …) may have the GNOME schemas installed
     too, but ignore them, so the desktop name decides. With no desktop name
     (e.g. over SSH) the schema check alone decides."""
     desk = current_desktop()
     if desk and not any(d in desk for d in _GSD_DESKTOPS):
-        return False
-    if not shutil.which("gsettings"):
-        return False
-    try:
-        _gsettings("get", _MEDIA_KEYS, "custom-keybindings")
-        return True
-    except (OSError, subprocess.SubprocessError):
-        return False
+        return None
+    for schema in (_BUDGIE_KEYS, _GNOME_KEYS) if "budgie" in desk else (_GNOME_KEYS,):
+        try:
+            gsettings("get", schema, "custom-keybindings")
+            return schema
+        except (OSError, subprocess.SubprocessError):  # no gsettings, or no such schema
+            continue
+    return None
+
+
+def _shortcut_path(schema: str) -> str:
+    # Budgie forgets a deleted shortcut only if its name contains "custom".
+    name = "custom-vaani" if schema == _BUDGIE_KEYS else "vaani"
+    return f"/{schema.replace('.', '/')}/custom-keybindings/{name}/"
+
+
+def _keys(binding: str) -> tuple[frozenset[str], str]:
+    """What a shortcut means, however it is written: '<Primary><Super>h' is '<super><ctrl>H'."""
+    mods = re.findall(r"<([^<>]+)>", binding.lower())
+    return frozenset("control" if m in ("ctrl", "primary") else m for m in mods), binding.rsplit(">", 1)[-1].lower()
+
+
+def can_set_shortcut() -> bool:
+    """True if a shortcut that Vaani sets will actually work on this desktop."""
+    return _shortcut_schema() is not None
 
 
 def shortcut_conflicts(binding: str) -> list[str]:
-    """Names of existing GNOME shortcuts that already use ``binding``."""
-    norm = binding.lower().replace("<ctrl>", "<control>").replace("<primary>", "<control>")
+    """Names of the shortcuts of this desktop that already use the keys of ``binding``."""
+    schema, wanted = _shortcut_schema(), _keys(binding)
+    if schema is None:
+        return []
     hits = []
-    for schema in ("org.gnome.desktop.wm.keybindings", "org.gnome.shell.keybindings",
-                   "org.gnome.mutter.keybindings", "org.gnome.settings-daemon.plugins.media-keys"):
+    for name in ("org.gnome.desktop.wm.keybindings", "org.gnome.shell.keybindings",
+                 "org.gnome.mutter.keybindings", "com.solus-project.budgie-wm", schema):
         try:
-            out = _gsettings("list-recursively", schema)
+            lines = gsettings("list-recursively", name).splitlines()
         except (OSError, subprocess.SubprocessError):
-            continue
-        for line in out.splitlines():
-            parts = line.split(" ", 2)
-            if len(parts) == 3 and norm in parts[2].lower().replace("<primary>", "<control>"):
-                hits.append(f"{parts[1]} ({schema.rsplit('.', 1)[-1]})")
+            continue  # this desktop does not have it
+        for line in lines:
+            _name, key, value = (line.split(" ", 2) + ["", ""])[:3]
+            if wanted in map(_keys, re.findall(r"'([^']+)'", value)):
+                hits.append(f"{key} ({name.rsplit('.', 1)[-1]})")
+    for path in parse_list(gsettings("get", schema, "custom-keybindings")):
+        entry = f"{schema}.custom-keybinding:{path}"
+        if path != _shortcut_path(schema) and _keys(gsettings("get", entry, "binding").strip("'")) == wanted:
+            hits.append(gsettings("get", entry, "name").strip("'") or path)
     return hits
 
 
 def register_shortcut(binding: str) -> None:
-    """Create/update a GNOME custom shortcut that runs ``vaani toggle``."""
-    current = _parse_list(_gsettings("get", _MEDIA_KEYS, "custom-keybindings"))
-    if _SHORTCUT_PATH not in current:
-        current.append(_SHORTCUT_PATH)
-        _gsettings("set", _MEDIA_KEYS, "custom-keybindings", str(current))
-    schema = f"{_CUSTOM}:{_SHORTCUT_PATH}"
-    _gsettings("set", schema, "name", f"{APP_NAME} voice typing")
-    _gsettings("set", schema, "command", f"{vaani_command()} toggle")
-    _gsettings("set", schema, "binding", binding)
+    """Create or update a custom shortcut that runs ``vaani toggle``."""
+    schema = _shortcut_schema()
+    if schema is None:
+        raise RuntimeError("Vaani cannot set the shortcut on this desktop")
+    path = _shortcut_path(schema)
+    for key, value in (("name", f"{APP_NAME} voice typing"), ("command", f"{vaani_command()} toggle"),
+                       ("binding", binding)):
+        gsettings("set", f"{schema}.custom-keybinding:{path}", key, value)
+    # The desktop reads the entry when it appears in this list, so it must be complete by then.
+    current = parse_list(gsettings("get", schema, "custom-keybindings"))
+    if path not in current:
+        gsettings("set", schema, "custom-keybindings", str([*current, path]))
 
 
 def unregister_shortcut() -> None:
-    current = _parse_list(_gsettings("get", _MEDIA_KEYS, "custom-keybindings"))
-    if _SHORTCUT_PATH in current:
-        current.remove(_SHORTCUT_PATH)
-        _gsettings("set", _MEDIA_KEYS, "custom-keybindings", str(current))
-    schema = f"{_CUSTOM}:{_SHORTCUT_PATH}"
-    for key in ("name", "command", "binding"):
-        try:
-            _gsettings("reset", schema, key)
-        except (OSError, subprocess.SubprocessError):
-            pass
+    schema = _shortcut_schema()
+    if schema is None:
+        return
+    path = _shortcut_path(schema)
+    current = parse_list(gsettings("get", schema, "custom-keybindings"))
+    if path in current:
+        gsettings("set", schema, "custom-keybindings", str([other for other in current if other != path]))
+    gsettings("reset-recursively", f"{schema}.custom-keybinding:{path}")
 
 
 def registered_shortcut() -> str:
-    try:
-        current = _parse_list(_gsettings("get", _MEDIA_KEYS, "custom-keybindings"))
-        if _SHORTCUT_PATH not in current:
-            return ""
-        return _gsettings("get", f"{_CUSTOM}:{_SHORTCUT_PATH}", "binding").strip("'")
-    except (OSError, subprocess.SubprocessError):
+    """The keys that start Vaani on this desktop, "" if Vaani has not set any."""
+    schema = _shortcut_schema()
+    if schema is None:
         return ""
+    path = _shortcut_path(schema)
+    try:
+        if path in parse_list(gsettings("get", schema, "custom-keybindings")):
+            return gsettings("get", f"{schema}.custom-keybinding:{path}", "binding").strip("'")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        log.debug("Could not read the keyboard shortcut", exc_info=True)
+    return ""
 
 
 def human_binding(binding: str) -> str:
@@ -158,6 +194,10 @@ def shortcut_help(binding: str) -> str:
     return steps
 
 
+# --------------------------------------------------------------------------
+# Launcher, autostart, notifications
+# --------------------------------------------------------------------------
+
 def _desktop_entry(autostart: bool) -> str:
     lines = [
         "[Desktop Entry]",
@@ -177,25 +217,21 @@ def _desktop_entry(autostart: bool) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _data_home() -> Path:
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-
-
 def install_launcher() -> Path:
     """Add Vaani to the app grid and install its icon (user-level, no root)."""
-    apps = _data_home() / "applications"
+    apps = paths.data_home() / "applications"
     apps.mkdir(parents=True, exist_ok=True)
-    entry = apps / "vaani.desktop"
+    entry = apps / LAUNCHER
     entry.write_text(_desktop_entry(False))
     if _ICON_SRC.exists():
-        icon_dir = _data_home() / "icons/hicolor/scalable/apps"
+        icon_dir = paths.data_home() / "icons/hicolor/scalable/apps"
         icon_dir.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_ICON_SRC, icon_dir / "vaani.svg")
     return entry
 
 
 def set_autostart(enabled: bool) -> None:
-    path = paths.config_dir().parent / "autostart" / "vaani.desktop"
+    path = paths.config_home() / "autostart" / LAUNCHER
     if enabled:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_desktop_entry(True))

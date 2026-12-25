@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from typing import Callable
 
 # --------------------------------------------------------------------------
 # Voice commands (whole-utterance), like Windows voice typing
@@ -99,14 +100,19 @@ _SPOKEN_RE = [
 _TRAILING_PERIOD = re.compile(r"[,.]?\s*\bperiod\b[.!]?\s*$", re.IGNORECASE)
 
 
+def _literal(text: str) -> Callable[[re.Match[str]], str]:
+    """A replacement for ``re.sub`` that is inserted as it is, backslashes included."""
+    return lambda _match: text
+
+
 def spoken_punctuation(text: str) -> str:
     for rx, sym in _SPOKEN_RE:
         if sym in ("\n", "\n\n"):
-            text = rx.sub(lambda m, s=sym: s, text)
+            text = rx.sub(_literal(sym), text)
         elif sym in ("(", "“"):
-            text = rx.sub(lambda m, s=sym: " " + s, text)
+            text = rx.sub(_literal(" " + sym), text)
         else:
-            text = rx.sub(lambda m, s=sym: s + " ", text)
+            text = rx.sub(_literal(sym + " "), text)
     text = _TRAILING_PERIOD.sub(".", text)
     # Tidy spaces the substitutions left behind.
     text = re.sub(r"[ \t]+([,.;:!?)”…])", r"\1", text)
@@ -131,7 +137,8 @@ _PRONOUN_I = re.compile(r"(?<![\w'])i(?=(?:'(?:m|ve|ll|d|s))?(?![\w']))")
 _QUESTION_START = {
     "what", "why", "how", "when", "where", "who", "whom", "whose", "which", "is", "are",
     "am", "do", "does", "did", "can", "could", "would", "should", "will", "shall", "may",
-    "have", "has", "had", "isn't", "aren't", "don't", "doesn't", "didn't", "won't", "kya", "kyun", "kaise", "kab", "kahan", "kaun",
+    "have", "has", "had", "isn't", "aren't", "don't", "doesn't", "didn't", "won't",
+    "kya", "kyun", "kaise", "kab", "kahan", "kaun",
 }
 # Common words that Whisper capitalises at the start of a segment even when the
 # user only paused mid-sentence; safe to lowercase when continuing a sentence.
@@ -245,7 +252,7 @@ def apply_replacements(text: str, replacements: dict[str, str]) -> str:
         if not spoken.strip():
             continue
         rx = re.compile(rf"(?<![\w]){re.escape(spoken.strip())}(?![\w])", re.IGNORECASE)
-        text = rx.sub(lambda m, w=written: w, text)
+        text = rx.sub(_literal(written), text)
     return text
 
 

@@ -41,7 +41,7 @@ claude = ["anthropic>=2.0"]
 # Alternative microphone backend (needs the system libportaudio2 package).
 portaudio = ["sounddevice>=0.4"]
 all = ["anthropic>=2.0", "sounddevice>=0.4"]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.17", "mypy>=2.5"]
 
 [project.scripts]
 vaani = "vaani.cli:main"
@@ -57,3 +57,18 @@ version = { attr = "vaani.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# Likely mistakes (F, B, PLE), programs whose failure nobody looks at (PLW1510), and plain style (E, W).
+select = ["E", "F", "W", "B", "PLE", "PLW1510"]
+ignore = ["B027"]  # an empty method in a base class is a hook that a backend may use
+
+[tool.ruff.lint.per-file-ignores]
+"vaani/grammar.py" = ["E501"]  # prompts
+
+[tool.mypy]
+files = ["vaani"]
+ignore_missing_imports = true

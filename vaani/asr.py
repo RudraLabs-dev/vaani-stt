@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 
@@ -58,7 +58,7 @@ class LocalWhisper:
         self.compute_type = compute_type
         self.threads = threads
         self.beam_size = max(1, beam_size)
-        self._model = None
+        self._model: Any = None  # faster_whisper.WhisperModel
         self._lock = threading.Lock()
 
     @property
@@ -157,24 +157,23 @@ class Transcriber:
     BACKOFF_SEC = 90
 
     def __init__(self, settings: Settings) -> None:
-        self._offline: Optional[LocalWhisper] = None
-        self._wake: Optional[LocalWhisper] = None
-        self._online: Optional[OnlineWhisper] = None
-        self._online_down_until = 0.0
+        a = settings.asr
+        self._offline = LocalWhisper(a.offline_model, a.compute_type, a.cpu_threads, a.beam_size)
+        self._wake = self._offline
         self.last_online_error = ""
         self.update(settings)
 
     def update(self, settings: Settings) -> None:
         self.settings = settings
         a = settings.asr
-        if self._offline is None or (self._offline.size, self._offline.compute_type, self._offline.threads) \
+        if (self._offline.size, self._offline.compute_type, self._offline.threads) \
                 != (a.offline_model, a.compute_type, a.cpu_threads):
             self._offline = LocalWhisper(a.offline_model, a.compute_type, a.cpu_threads, a.beam_size)
         self._offline.beam_size = max(1, a.beam_size)
         wake_size = settings.wake.model
         if wake_size == a.offline_model:
             self._wake = self._offline
-        elif self._wake is None or self._wake.size != wake_size or self._wake is self._offline:
+        elif self._wake is self._offline or (self._wake.size, self._wake.compute_type) != (wake_size, a.compute_type):
             self._wake = LocalWhisper(wake_size, a.compute_type, min(a.cpu_threads or 2, 2), 1)
         base, model, key = settings.online_asr_endpoint()
         self._online = OnlineWhisper(base, model, key, a.online_timeout_sec, a.online_provider)
@@ -189,15 +188,14 @@ class Transcriber:
     def online_ready(self) -> bool:
         return (
             self.settings.general.mode in ("online", "hybrid")
-            and self._online is not None
             and self._online.configured
             and time.monotonic() >= self._online_down_until
         )
 
     def preload(self, wake: bool = False) -> None:
-        if self.settings.general.mode != "online" or not (self._online and self._online.configured):
+        if self.settings.general.mode != "online" or not self._online.configured:
             self._offline.load()
-        if wake and self._wake is not None:
+        if wake:
             self._wake.load()
 
     def _prompt(self, context: str) -> str:

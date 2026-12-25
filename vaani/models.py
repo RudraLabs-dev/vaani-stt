@@ -12,6 +12,7 @@ import hashlib
 import logging
 import shutil
 import tarfile
+import tempfile
 import threading
 import urllib.request
 from dataclasses import dataclass
@@ -96,7 +97,7 @@ def ensure(key: str, progress: Optional[ProgressFn] = None) -> Path:
         part = spec.path.with_name(spec.path.name + ".download.part")
         _download(spec.url, part, progress, spec.sha256)
         if spec.archive:
-            _extract(part, paths.models_dir())
+            _extract(part, spec.path)
             part.unlink(missing_ok=True)
             if not is_available(key):
                 raise RuntimeError(f"Archive for {spec.title} did not contain the expected files")
@@ -125,9 +126,16 @@ def _download(url: str, dest: Path, progress: Optional[ProgressFn], sha256: str)
         raise RuntimeError(f"Checksum mismatch for {url}")
 
 
-def _extract(archive: Path, target: Path) -> None:
-    with tarfile.open(archive, "r:*") as tar:
-        tar.extractall(target, filter="data")  # rejects absolute paths, links outside, etc.
+def _extract(archive: Path, folder: Path) -> None:
+    """Unpack the directory ``folder`` from an archive. It gets its name only when it is complete,
+    so an extraction that broke off (full disk, power cut) is never mistaken for the model."""
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=f".{folder.name}-") as tmp:
+        with tarfile.open(archive, "r:*") as tar:
+            tar.extractall(tmp, filter="data")  # rejects absolute paths, links outside, etc.
+        unpacked = Path(tmp) / folder.name
+        if unpacked.is_dir():
+            shutil.rmtree(folder, ignore_errors=True)
+            unpacked.replace(folder)
 
 
 def remove(key: str) -> None:

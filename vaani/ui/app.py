@@ -9,7 +9,7 @@ import os
 import signal
 import sys
 import threading
-from typing import Optional
+from typing import Any, Optional
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
@@ -28,11 +28,15 @@ log = logging.getLogger(__name__)
 
 def _choose_platform() -> None:
     """Prefer XWayland when possible: the voice bar can then float above other
-    windows without stealing focus, and the clipboard works while unfocused."""
+    windows without stealing focus, and the clipboard works while unfocused.
+
+    Qt tries the platforms in order. The xcb plugin needs several system libraries
+    besides xcb-cursor, and Qt aborts the whole process when the only platform it
+    may use does not load, so Wayland stays in the list as the fallback."""
     if os.environ.get("QT_QPA_PLATFORM"):
         return
     if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY") and ctypes.util.find_library("xcb-cursor"):
-        os.environ["QT_QPA_PLATFORM"] = "xcb"
+        os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"
 
 
 class EngineBridge(QObject, EngineEvents):
@@ -83,14 +87,15 @@ class ClipboardBridge(QObject):
         box["event"].set()
 
     def set_text(self, text: str) -> bool:
-        box = {"event": threading.Event()}
+        box: dict[str, Any] = {"event": threading.Event()}
         self._set.emit(text, box)
-        return box["event"].wait(2) and box.get("ok", False)
+        return bool(box["event"].wait(2) and box.get("ok"))
 
     def get_text(self) -> Optional[str]:
-        box = {"event": threading.Event()}
+        box: dict[str, Any] = {"event": threading.Event(), "text": None}
         self._get.emit(box)
-        return box.get("text") if box["event"].wait(2) else None
+        box["event"].wait(2)
+        return box["text"]
 
 
 class VaaniApp(QObject):
@@ -184,9 +189,13 @@ class VaaniApp(QObject):
         m.addAction("Register my voice…", self.open_enroll)
         m.addAction(f"About {APP_NAME}", self._about)
         m.addSeparator()
-        m.addAction("Quit", lambda: (log.info("Quit from the tray menu"), self.qapp.quit()))
+        m.addAction("Quit", self._quit_from_menu)
         self.menu = m
         self.tray.setContextMenu(m)
+
+    def _quit_from_menu(self) -> None:
+        log.info("Quit from the tray menu")
+        self.qapp.quit()
 
     def _tray_activated(self, reason) -> None:
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.MiddleClick):
@@ -214,7 +223,7 @@ class VaaniApp(QObject):
         if s.general.mode in self.mode_actions:
             self.mode_actions[s.general.mode].setChecked(True)
         self.bar.wake_phrase = s.wake.phrase
-        self.bar.shortcut = desktop.registered_shortcut() or ""
+        self.bar.shortcut = desktop.registered_shortcut()
         self.bar.set_state(self.state)
         self._update_bar_visibility()
 
@@ -328,7 +337,7 @@ class VaaniApp(QObject):
                     "<p>Say <i>“comma”</i>, <i>“new line”</i>, <i>“delete that”</i> or "
                     "<i>“stop listening”</i> while dictating.</p>")
         shortcut_btn = None
-        if desktop.gnome_available():
+        if desktop.can_set_shortcut():
             if not desktop.registered_shortcut():
                 shortcut_btn = box.addButton(f"Set shortcut {desktop.human_binding(hotkey)}",
                                              QMessageBox.ButtonRole.AcceptRole)
@@ -338,7 +347,7 @@ class VaaniApp(QObject):
         box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if shortcut_btn is not None and box.clickedButton() is shortcut_btn:
-            conflicts = [c for c in desktop.shortcut_conflicts(hotkey) if "vaani" not in c.lower()]
+            conflicts = desktop.shortcut_conflicts(hotkey)
             if conflicts:
                 QMessageBox.information(None, APP_NAME, f"{hotkey} is used by {', '.join(conflicts)}. "
                                         "Pick another one in Settings → General.")
@@ -385,7 +394,7 @@ class VaaniApp(QObject):
             self.qapp.quit()
 
 
-def run_gui(then: Optional[str] = None, debug: bool = False) -> int:
+def run_gui(then: Optional[str] = None) -> int:
     _choose_platform()
     # Qt asks the host portal to register an app id; harmless when it fails.
     os.environ.setdefault("QT_LOGGING_RULES", "qt.qpa.services.warning=false")

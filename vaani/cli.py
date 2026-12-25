@@ -6,8 +6,9 @@
     vaani enroll          register your voice from the terminal
     vaani transcribe F    run the whole pipeline on a WAV file (testing)
     vaani download        fetch models ahead of time (for offline use)
-    vaani shortcut        set up the GNOME keyboard shortcut
-    vaani install         add launcher, icon and shortcut for this user
+    vaani shortcut        set up the keyboard shortcut (GNOME and Budgie)
+    vaani dock            pin Vaani to the dock, taskbar or panel
+    vaani install         add launcher, icon, dock icon and shortcut for this user
     vaani doctor          diagnose microphone, typing, models and keys
 """
 
@@ -22,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import APP_NAME, __version__, config, desktop, ipc, models, paths
+from . import APP_NAME, __version__, config, desktop, dock, ipc, models, paths
 
 
 def _setup_logging(debug: bool) -> None:
@@ -68,7 +69,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return _run_headless(args)
     from .ui.app import run_gui
 
-    return run_gui(then=args.then, debug=args.debug)
+    return run_gui(then=args.then)
 
 
 def _run_headless(args: argparse.Namespace) -> int:
@@ -192,6 +193,15 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
 
 def cmd_download(args: argparse.Namespace) -> int:
     _setup_logging(args.debug)
+    try:
+        return _download(args)
+    except Exception as exc:  # no internet, disk full, damaged file…: every library has its own errors
+        logging.getLogger(__name__).info("Download failed", exc_info=True)  # to the log file only
+        print(f"\nDownload failed: {exc}", file=sys.stderr)
+        return 1
+
+
+def _download(args: argparse.Namespace) -> int:
     s = config.load()
     keys = ["vad", "denoise-light"]
     if args.all:
@@ -218,19 +228,22 @@ def cmd_download(args: argparse.Namespace) -> int:
 
 
 def cmd_shortcut(args: argparse.Namespace) -> int:
-    if not desktop.gnome_available():
-        binding = args.binding or config.load().general.hotkey
-        print(f"Vaani can set the shortcut by itself only on GNOME (this desktop: "
-              f"{desktop.current_desktop() or 'unknown'}). Add it once by hand:")
+    s = config.load()
+    binding = args.binding or s.general.hotkey
+    if not desktop.can_set_shortcut():
+        if args.remove:
+            print("Vaani has not set a keyboard shortcut on this desktop. If you added one by hand, "
+                  "remove it in your keyboard settings.")
+            return 1
+        print(f"Vaani cannot set the shortcut by itself on this desktop "
+              f"({desktop.current_desktop() or 'unknown'}). Add it once by hand:")
         print(f"  {desktop.shortcut_help(binding)}")
         return 1
     if args.remove:
         desktop.unregister_shortcut()
         print("Shortcut removed.")
         return 0
-    s = config.load()
-    binding = args.binding or s.general.hotkey
-    conflicts = [c for c in desktop.shortcut_conflicts(binding) if "vaani" not in c.lower()]
+    conflicts = desktop.shortcut_conflicts(binding)
     if conflicts and not args.force:
         print(f"{binding} is already used by: {', '.join(conflicts)}")
         print("Choose another with --binding '<Control><Super>v' or add --force.")
@@ -243,13 +256,26 @@ def cmd_shortcut(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dock(args: argparse.Namespace) -> int:
+    try:
+        note = dock.set_pinned(not args.remove)
+    except dock.DockError as exc:
+        action = "unpin" if args.remove else "pin"
+        print(f"Vaani could not {action} itself here ({exc}). You can do it by hand: "
+              f"right-click Vaani in the app menu.")
+        return 1
+    done = f"Removed from the {dock.place()}." if args.remove else f"Pinned to the {dock.place()}."
+    print(f"{done} {note}" if note else done)
+    return 0
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     entry = desktop.install_launcher()
     print(f"Launcher installed: {entry}")
-    if not desktop.gnome_available():
-        cmd_shortcut(argparse.Namespace(binding=None, remove=False, force=False))  # prints the steps
-    elif not desktop.registered_shortcut():
+    if not desktop.registered_shortcut():  # prints the steps if this desktop needs it by hand
         cmd_shortcut(argparse.Namespace(binding=None, remove=False, force=False))
+    if dock.available() and not dock.was_set():
+        cmd_dock(argparse.Namespace(remove=False))
     if args.autostart:
         desktop.set_autostart(True)
         s = config.load()
@@ -299,7 +325,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         print(f"  {ok(models.whisper_available(size))} Whisper {size}")
     print(f"  {ok(speaker.is_enrolled())} Your voice registered")
     print("\nOnline")
-    base, model, key = s.online_asr_endpoint()
+    _url, model, key = s.online_asr_endpoint()
     print(f"  {ok(bool(key))} Online speech ({s.asr.online_provider}: {model or '-'})")
     print(f"  {ok(grammar.claude_configured(s.grammar))} Claude grammar credentials (API key or `ant auth login`)")
     print(f"\nMode: {s.general.mode}   Language: {s.general.language}   Model: {s.asr.offline_model}")
@@ -317,12 +343,13 @@ def _doctor_mic(s: config.Settings) -> None:
 
     if shutil.which("pactl"):
         try:
-            src = subprocess.run(["pactl", "get-default-source"], capture_output=True, text=True, timeout=5)
-            name = src.stdout.strip()
-            muted = subprocess.run(["pactl", "get-source-mute", "@DEFAULT_SOURCE@"],
-                                   capture_output=True, text=True, timeout=5).stdout.strip()
-            vol = subprocess.run(["pactl", "get-source-volume", "@DEFAULT_SOURCE@"],
-                                 capture_output=True, text=True, timeout=5).stdout.split("/")
+            def pactl(*question: str) -> str:
+                return subprocess.run(["pactl", *question], capture_output=True, text=True, timeout=5,
+                                      check=False).stdout.strip()
+
+            name = pactl("get-default-source")
+            muted = pactl("get-source-mute", "@DEFAULT_SOURCE@")
+            vol = pactl("get-source-volume", "@DEFAULT_SOURCE@").split("/")
             print(f"  System default input: {name or '?'}")
             print(f"  {muted or 'Mute: ?'}   Volume: {vol[1].strip() if len(vol) > 1 else '?'}")
         except (OSError, subprocess.SubprocessError):
@@ -380,13 +407,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--whisper", nargs="*", help="Whisper sizes to fetch (default: configured ones)")
     p.set_defaults(func=cmd_download)
 
-    p = sub.add_parser("shortcut", help="set up the keyboard shortcut (GNOME)")
+    p = sub.add_parser("shortcut", help="set up the keyboard shortcut (GNOME and Budgie)")
     p.add_argument("--binding", help="e.g. '<Control><Super>h'")
     p.add_argument("--remove", action="store_true")
     p.add_argument("--force", action="store_true", help="even if the keys are used elsewhere")
     p.set_defaults(func=cmd_shortcut)
 
-    p = sub.add_parser("install", help="add launcher, icon and shortcut for this user")
+    p = sub.add_parser("dock", help="pin Vaani to the dock, taskbar or panel")
+    p.add_argument("--remove", action="store_true", help="unpin it")
+    p.set_defaults(func=cmd_dock)
+
+    p = sub.add_parser("install", help="add launcher, icon, dock icon and shortcut for this user")
     p.add_argument("--autostart", action="store_true", help="also start at login")
     p.set_defaults(func=cmd_install)
 

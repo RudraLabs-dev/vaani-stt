@@ -11,7 +11,6 @@ import copy
 import json
 import logging
 import os
-import tempfile
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any
 
@@ -253,18 +252,6 @@ def load() -> Settings:
 
 
 def save(settings: Settings) -> None:
-    """Atomically write settings with owner-only permissions (they may hold API keys)."""
-    path = paths.config_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".settings-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(settings.to_dict(), fh, indent=2, ensure_ascii=False)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    """Write settings with owner-only permissions (they may hold API keys)."""
+    text = json.dumps(settings.to_dict(), indent=2, ensure_ascii=False)
+    paths.write_file(paths.config_file(), text, private=True)

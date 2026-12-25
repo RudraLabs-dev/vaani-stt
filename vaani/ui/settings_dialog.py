@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -49,7 +49,7 @@ class SettingsDialog(QDialog):
         self.setMinimumSize(720, 560)
         self.engine = engine
         self._bindings: list[tuple[str, str, Callable[[], Any], Callable[[Any], None]]] = []
-        self._mic_tap = None
+        self._mic_tap: Optional[Callable[[np.ndarray], None]] = None
         self._mic_level = -100.0
         self._original = settings.copy()
         self._previewed = False  # "Test typing" pushed unsaved settings to the engine
@@ -326,7 +326,8 @@ class SettingsDialog(QDialog):
         form.addRow("Stop phrase", self._line("wake", "stop_phrase", "stop listening"))
         form.addRow("Match tolerance", self._float("wake", "sensitivity", 0.5, 0.99))
         form.addRow("", _note("Lower = triggers more easily (and more false alarms)."))
-        form.addRow("Wake model", self._combo("wake", "model", {k: config.WHISPER_MODELS[k] for k in ("tiny", "base", "small")}))
+        form.addRow("Wake model", self._combo("wake", "model", {
+            k: config.WHISPER_MODELS[k] for k in ("tiny", "base", "small")}))
         form.addRow("", _note("While waiting for the wake phrase the microphone stays on, but audio is only "
                               "processed locally in memory and never stored or sent. Combine with “Only "
                               "listen to my voice” so other people can't wake it. You can say "
@@ -349,8 +350,10 @@ class SettingsDialog(QDialog):
         for key, label in [("auto_capitalize", "Capitalise sentences and “I”"),
                            ("end_punctuation", "Add a full stop / question mark at the end of sentences"),
                            ("remove_fillers", "Remove fillers (um, uh, hmm)"),
-                           ("spoken_punctuation", "Spoken punctuation: say “comma”, “full stop”, “question mark”, “new line”"),
-                           ("voice_commands", "Voice commands: “delete that”, “new paragraph”, “press enter”, “stop listening”")]:
+                           ("spoken_punctuation", "Spoken punctuation: say “comma”, “full stop”, “question mark”, "
+                                                  "“new line”"),
+                           ("voice_commands", "Voice commands: “delete that”, “new paragraph”, “press enter”, "
+                                              "“stop listening”")]:
             rl.addWidget(self._check("grammar", key, label))
         layout.addWidget(rules)
 
@@ -380,8 +383,7 @@ class SettingsDialog(QDialog):
         add = QPushButton("Add")
         add.clicked.connect(lambda: self._add_replacement("", ""))
         rem = QPushButton("Remove")
-        rem.clicked.connect(lambda: [self.repl_table.removeRow(r.row()) for r in
-                                     sorted(self.repl_table.selectionModel().selectedRows(), key=lambda i: -i.row())])
+        rem.clicked.connect(self._remove_replacements)
         brow = QHBoxLayout()
         brow.addWidget(add)
         brow.addWidget(rem)
@@ -416,8 +418,8 @@ class SettingsDialog(QDialog):
                    for k, v in config.OUTPUT_METHODS.items()}
         form.addRow("Typing method", self._combo("output", "method", choices))
         form.addRow("", _note(f"Automatic uses <b>{typer.auto_backend()}</b> on this "
-                              f"{typer.session_type()} session. The first time, GNOME asks you to allow "
-                              f"Vaani to control the keyboard; tick “remember” so it doesn't ask again."))
+                              f"{typer.session_type()} session. If your desktop asks whether Vaani may "
+                              f"control the keyboard, tick “remember” so it doesn't ask again."))
         form.addRow("Paste shortcut", self._combo("output", "paste_shortcut", config.PASTE_SHORTCUTS))
         form.addRow("", _note("Hindi and other non-keyboard characters are pasted via the clipboard "
                               "(previous clipboard text is restored). Terminals usually need Ctrl+Shift+V."))
@@ -451,8 +453,14 @@ class SettingsDialog(QDialog):
     def _download_model(self) -> None:
         size = self.model_combo.currentData()
         self.model_status.setText(f"Downloading '{size}'… this can take a few minutes.")
-        run_async(lambda: models.ensure_whisper(size),
-                  lambda _r, e: self.model_status.setText(f"Download failed: {e}") if e else self._refresh_model_status())
+
+        def show(_path, error) -> None:
+            if error:
+                self.model_status.setText(f"Download failed: {error}")
+            else:
+                self._refresh_model_status()
+
+        run_async(lambda: models.ensure_whisper(size), show)
 
     def _refresh_voice_status(self) -> None:
         if speaker.is_enrolled():
@@ -531,11 +539,17 @@ class SettingsDialog(QDialog):
 
     def _add_replacement(self, spoken: str, written: str) -> None:
         r = self.repl_table.rowCount()
+        first = QTableWidgetItem(spoken)
         self.repl_table.insertRow(r)
-        self.repl_table.setItem(r, 0, QTableWidgetItem(spoken))
+        self.repl_table.setItem(r, 0, first)
         self.repl_table.setItem(r, 1, QTableWidgetItem(written))
         if not spoken:
-            self.repl_table.editItem(self.repl_table.item(r, 0))
+            self.repl_table.editItem(first)
+
+    def _remove_replacements(self) -> None:
+        rows = [index.row() for index in self.repl_table.selectionModel().selectedRows()]
+        for r in sorted(rows, reverse=True):  # from below, so that the other numbers stay right
+            self.repl_table.removeRow(r)
 
     def _test_grammar(self) -> None:
         from ..grammar import GrammarCorrector
@@ -551,7 +565,8 @@ class SettingsDialog(QDialog):
                 return
             fixed, engine = result
             extra = f"  (note: {corrector.last_error})" if corrector.last_error and engine == "rules" else ""
-            self.grammar_out.setText(f"<b>{fixed}</b><br><small>engine: {engine}{extra}</small>")
+            self.grammar_out.setText(f"<b>{html.escape(fixed)}</b><br>"
+                                     f"<small>engine: {html.escape(engine + extra)}</small>")
 
         run_async(lambda: corrector.correct(text, ""), show)
 
@@ -559,14 +574,17 @@ class SettingsDialog(QDialog):
         self.engine.apply_settings(self.collect())
         self._previewed = True
         self.typing_status.setText("Typing in 3 s… click into a text box now.")
-        QTimer.singleShot(3000, lambda: (self.engine.type_text_async("Hello from Vaani! नमस्ते "),
-                                         self.typing_status.setText("Sent. If nothing appeared, see Help → "
-                                                                    "Typing in the README.")))
+
+        def type_now() -> None:
+            self.engine.type_text_async("Hello from Vaani! नमस्ते ")
+            self.typing_status.setText("Sent. If nothing appeared, see “Troubleshooting” in the README.")
+
+        QTimer.singleShot(3000, type_now)
 
     def _update_shortcut_note(self) -> None:
-        if desktop.gnome_available():
+        if desktop.can_set_shortcut():
             current = desktop.registered_shortcut()
-            text = (f"Registered in GNOME: <b>{html.escape(current)}</b>" if current else
+            text = (f"Registered on your desktop: <b>{html.escape(current)}</b>" if current else
                     "Not registered yet: click “Apply shortcut”.")
         else:
             text = "Your desktop needs this set once by hand: " + html.escape(
@@ -575,12 +593,12 @@ class SettingsDialog(QDialog):
 
     def _apply_shortcut(self) -> None:
         binding = self.hotkey.text().strip()
-        if not desktop.gnome_available():
+        if not desktop.can_set_shortcut():
             QMessageBox.information(self, "Keyboard shortcut",
-                                    "Vaani can set shortcuts by itself only on GNOME. On this desktop add it "
+                                    "Vaani cannot set the shortcut by itself on this desktop. Add it "
                                     "once by hand:\n\n" + desktop.shortcut_help(binding))
             return
-        conflicts = [c for c in desktop.shortcut_conflicts(binding) if "vaani" not in c.lower()]
+        conflicts = desktop.shortcut_conflicts(binding)
         if conflicts and QMessageBox.question(
                 self, "Shortcut in use", f"{binding} is already used by:\n{chr(10).join(conflicts)}\n\nUse it anyway?"
         ) != QMessageBox.StandardButton.Yes:

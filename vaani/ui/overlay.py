@@ -6,7 +6,9 @@ app you are typing in. Drag it anywhere; click the mic to start/stop.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from typing import Optional
+
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
@@ -22,18 +24,37 @@ class MicButton(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.state = "off"
         self.level = 0.0  # 0..1
-        self.speaking = False
         self.busy = False
         self._phase = 0.0
         self._timer = QTimer(self)
+        self._timer.setInterval(40)
         self._timer.timeout.connect(self._tick)
-        self._timer.start(40)
+
+    def set_state(self, state: str) -> None:
+        self.state = state
+        self.level = 0.0
+        self._animate()
+
+    def set_busy(self, busy: bool) -> None:
+        self.busy = busy
+        self._animate()
+
+    def set_level(self, level: float) -> None:
+        if self.state == "listening":
+            self.level = max(self.level, level)
+
+    def _animate(self) -> None:
+        """Run the timer only while something moves: an idle bar must not keep the CPU awake."""
+        if self.state != "listening" and not self.busy:
+            self._timer.stop()
+        elif not self._timer.isActive():
+            self._timer.start()
+        self.update()
 
     def _tick(self) -> None:
         self._phase = (self._phase + 0.08) % 1.0
         self.level *= 0.85  # decay between level updates
-        if self.state != "off" or self.busy:
-            self.update()
+        self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
@@ -88,7 +109,7 @@ class VoiceBar(QWidget):
         self.setWindowTitle("Vaani voice typing")
         self.wake_phrase = "wake up"
         self.shortcut = ""
-        self._drag_offset = None
+        self._drag_offset: Optional[QPoint] = None
 
         self.mic = MicButton(self)
         self.mic.clicked.connect(self.toggle_requested)
@@ -105,10 +126,12 @@ class VoiceBar(QWidget):
         text_col.addWidget(self.status)
         text_col.addWidget(self.detail)
 
-        gear = QToolButton(text="⚙")
+        gear = QToolButton()
+        gear.setText("⚙")
         gear.setToolTip("Settings")
         gear.clicked.connect(self.settings_requested)
-        close = QToolButton(text="✕")
+        close = QToolButton()
+        close.setText("✕")
         close.setToolTip("Hide the voice bar (the tray icon stays)")
         close.clicked.connect(self.hide)
         for b in (gear, close):
@@ -129,22 +152,19 @@ class VoiceBar(QWidget):
 
     # -- updates from the app -------------------------------------------
     def set_state(self, state: str) -> None:
-        self.mic.state = state
+        self.mic.set_state(state)
         hint = self.HINTS.get(state, "").format(wake=self.wake_phrase)
         if state == "off" and self.shortcut:
             hint += f" — press {self.shortcut}"
         self.status.setText(hint)
         if state == "listening":
             self.detail.setText("Speak naturally; pause to type each phrase")
-        self.mic.update()
 
-    def set_level(self, db: float, speaking: bool) -> None:
-        self.mic.level = max(self.mic.level, max(0.0, min(1.0, (db + 55.0) / 40.0)))
-        self.mic.speaking = speaking
+    def set_level(self, db: float, _speaking: bool) -> None:
+        self.mic.set_level(max(0.0, min(1.0, (db + 55.0) / 40.0)))
 
     def set_busy(self, busy: bool) -> None:
-        self.mic.busy = busy
-        self.mic.update()
+        self.mic.set_busy(busy)
 
     def show_text(self, text: str) -> None:
         fm = QFontMetrics(self.detail.font())
