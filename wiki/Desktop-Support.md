@@ -20,7 +20,7 @@ vaani shortcut --binding '<Control><Super>v'     # --force to take keys used els
 vaani shortcut --remove
 ```
 
-Vaani refuses keys that another GNOME shortcut already uses, and names that shortcut,
+Vaani refuses keys that another shortcut of the desktop already uses, and names that shortcut,
 unless you add `--force`.
 
 ### Other desktops
@@ -37,6 +37,30 @@ your `PATH`, use the full command that `vaani shortcut` prints.
 | Cinnamon (Linux Mint) | System Settings → Keyboard → Shortcuts → Add custom shortcut |
 | LXQt (Lubuntu) | Preferences → LXQt Settings → Shortcut Keys → Add |
 | Sway, i3, Hyprland… | A key binding in your config that runs `vaani toggle` |
+
+## Dock, taskbar or panel
+
+The first install pins Vaani next to the apps you already have there. If you unpin it, an
+upgrade does not pin it again.
+
+```bash
+vaani dock             # pin
+vaani dock --remove    # unpin
+```
+
+| Desktop | Where |
+|---|---|
+| GNOME, Ubuntu | Dock |
+| KDE Plasma | Task manager |
+| Xfce, MATE | A launcher on the panel, next to the other launchers |
+| Cinnamon | Grouped window list |
+| LXQt | Quick launch |
+| Budgie | Icon task list |
+
+On Xfce, LXQt and Budgie the panel restarts for a moment to show the icon.
+
+On other desktops (such as tiling window managers), or with a custom panel, pin it by hand
+from the app menu.
 
 ## Typing methods
 
@@ -63,7 +87,7 @@ The portal and ydotool send key presses, and can only type characters that exist
 keyboard layout. For other text (Hindi, emoji, accents) they **paste through the clipboard**
 instead, then put your previous clipboard text back.
 
-- On Wayland, install `wl-clipboard` (or `libxcb-cursor0`) for reliable clipboard access.
+- On Wayland, install `wl-clipboard` for reliable clipboard access.
 - Terminals usually paste with **Ctrl + Shift + V**. Set **Settings → Typing → Paste shortcut**
   to match.
 
@@ -78,7 +102,8 @@ Some apps (remote desktops, some Electron apps, games) lose keys that arrive too
   default. On GNOME without that extension there is no tray, and Vaani keeps the voice bar
   visible instead.
 - On Wayland, the voice bar can float above other windows without taking focus only
-  through XWayland, which needs `libxcb-cursor0`. Without it, Vaani shows only the tray
+  through XWayland, which needs `libxcb-cursor0` and the related libraries from
+  `install-system-deps.sh`. Without them, Vaani shows only the tray
   icon while you dictate. You can still open the bar from the tray.
 
 ## Tested systems

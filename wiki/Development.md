@@ -28,7 +28,12 @@ and a second start only opens the Settings window of the first.
 |---|---|---|
 | `tests/test_textproc.py` | Commands, spoken punctuation, polishing, replacements, wake matching | Nothing |
 | `tests/test_audio.py` | Recorder stream parsing and failure reporting | Nothing |
-| `tests/test_platform.py` | Sound-server detection, backend choice, shortcut rules | Nothing (everything is mocked) |
+| `tests/test_platform.py` | Sound-server detection, backend choice, session type, shortcut rules | Nothing (everything is mocked) |
+| `tests/test_dock.py` | Pinning to the dock, taskbar or panel of each desktop | Nothing (small fakes of each panel's settings) |
+| `tests/test_files.py` | Safe writing of settings and other private files, unpacking models | Nothing |
+| `tests/test_scripts.py` | The installer's check, and the uninstaller, in an empty home directory | Bash |
+| `tests/test_ui.py` | Voice bar and Settings window, drawn into memory | The libraries Qt needs |
+| `tests/test_grammar.py`, `tests/test_voice_gate.py` | Choice of the grammar engine; “only my voice” decisions | Nothing |
 | `tests/test_engine.py` | End-to-end engine on recorded audio: dictation, only-my-voice, microphone failure, watchdogs | Models from `vaani download --all` and Whisper `base` |
 | `tests/test_wake_and_commands.py` | Wake phrase and voice commands on synthesised speech | `libespeak-ng`, Whisper `base` and `tiny` |
 
@@ -40,6 +45,16 @@ The engine tests use a `FakeCapture` that feeds WAV audio instead of a microphon
 `FakeTyper` that records what would be typed, so no microphone, desktop or permission
 dialog is needed. Keep it that way: tests must never type into the real desktop or trigger
 the portal dialog.
+
+## Checks
+
+The code has no findings from these tools. Their settings are in `pyproject.toml`:
+
+```bash
+.venv/bin/ruff check .              # likely mistakes and style
+.venv/bin/mypy                      # types
+shellcheck scripts/*.sh             # sudo apt install shellcheck
+```
 
 ## Code layout
 
@@ -55,7 +70,9 @@ vaani/
   typer.py       typing backends
   config.py      settings
   models.py      model registry and downloads
-  cli.py ipc.py desktop.py paths.py
+  desktop.py     keyboard shortcut, launcher, autostart
+  dock.py        pinning to the dock, taskbar or panel of each desktop
+  cli.py ipc.py paths.py
   ui/            PySide6 tray, voice bar, Settings, enrollment
 scripts/         install, uninstall, system packages
 tests/
@@ -87,6 +104,12 @@ add a test in `tests/test_textproc.py`, and list it on [Voice Commands](Voice-Co
 Subclass `Typer` in `vaani/typer.py` with `available()`, `type_text()` and `press()`, register
 it in `_BACKENDS` and `config.OUTPUT_METHODS`, and decide its place in `auto_backend()`.
 
+**Add a desktop for the dock icon**
+
+Write a function in `vaani/dock.py` that adds or removes Vaani and leaves every other app where
+it is, register it in `_BACKENDS`, add a test with a fake of the panel's settings in
+`tests/test_dock.py`, and list the desktop on [Desktop Support](Desktop-Support).
+
 **Add a model**
 
 Add a `ModelSpec` with its URL, size and SHA-256 to `MODELS` in `vaani/models.py`.
@@ -97,6 +120,8 @@ Add a `ModelSpec` with its URL, size and SHA-256 to `MODELS` in `vaani/models.py
   back to an offline result.
 - Do not write audio to disk, and do not log dictated text at the normal log level.
 - Keep the voice print local and owner-only.
+- Write files that hold settings or private data with `paths.write_file`, so that a crash never
+  leaves half a file behind.
 - Support Python 3.10 and newer (CI tests 3.10, 3.12 and 3.14).
 
 ## Contributing

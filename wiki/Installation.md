@@ -32,10 +32,20 @@ No `sudo` is needed. The installer:
    (with [uv](https://docs.astral.sh/uv/) if it is installed, which can also fetch a newer Python;
    otherwise with the system `python3`);
 2. links the `vaani` command into `~/.local/bin`;
-3. adds an app launcher and icon, and the keyboard shortcut (set automatically on GNOME;
-   on other desktops it prints the steps);
+3. adds an app launcher and icon, pins Vaani to the dock, taskbar or panel
+   (first install only, see [Desktop Support](Desktop-Support#dock-taskbar-or-panel)), and sets
+   the keyboard shortcut (automatic on GNOME and Budgie; on other desktops it prints the steps);
 4. downloads the small offline models: speech detection, light noise suppression and the
    Whisper model from your settings (“base” by default).
+
+Before it changes anything, the installer checks that this system can run Vaani: the Linux
+version, processor, Python 3.10+, a microphone recorder, the libraries the windows need, and
+free disk space. If something is missing it lists everything at once, prints the command that
+installs it, and stops without installing. To run only this check, use
+`./scripts/install.sh --check`. Missing optional packages never stop it: it lists them at the
+end with what each one is for.
+`python3-venv` and `curl` are not needed. On a machine without a microphone recorder,
+`./scripts/install.sh --no-mic` installs Vaani for `vaani transcribe` only.
 
 If `~/.local/bin` is not on your `PATH` yet, log out and back in, or use the full path
 `~/.local/bin/vaani`.
@@ -50,7 +60,7 @@ This asks before it runs `sudo apt-get install` for:
 
 | Package | Why |
 |---|---|
-| `libxcb-cursor0` | Lets the voice bar float above windows without taking focus, and enables clipboard paste without `wl-clipboard` |
+| `libxcb-cursor0` and the other `libxcb-*` / `libxkbcommon-x11-0` libraries in the script | They only work as a complete set. On X11 Vaani needs them to open; on Wayland they let the voice bar float above windows without taking focus, and enables clipboard paste without `wl-clipboard`. |
 | `wl-clipboard` | Reliable clipboard on Wayland, used to type Hindi, emoji and accented letters |
 | `libportaudio2` | The alternative PortAudio microphone backend |
 | `xdotool` | Typing in X11 sessions |
@@ -103,5 +113,6 @@ Restart Vaani after upgrading: `vaani quit`, then `vaani`.
 ./scripts/uninstall.sh --purge    # deletes everything, including the voice print
 ```
 
-The uninstaller quits Vaani, removes the GNOME shortcut, the command, the launcher, the
-icon, autostart and the Python environment, and forgets the typing permission.
+The uninstaller quits Vaani, removes the keyboard shortcut, the icon on the dock, taskbar or
+panel, the command, the launcher, the icon, autostart and the Python environment, and forgets
+the typing permission. A shortcut that you added by hand stays: remove it in your desktop's settings.

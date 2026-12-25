@@ -112,10 +112,11 @@ and restore the previous clipboard afterwards.
 | `vaani/cli.py` | `argparse` commands. `vaani run` starts the Qt app or the headless engine |
 | `vaani/ipc.py` | A line-based Unix socket (`$XDG_RUNTIME_DIR/vaani.sock`). It keeps one instance running, and carries `toggle`, `start`, `stop`, `status`, `settings`, `reload`, `quit` and `ping` |
 | `vaani/ui/` | Tray, voice bar, Settings window, voice registration dialog (PySide6) |
-| `vaani/desktop.py` | GNOME shortcut through `gsettings`, launcher, autostart, notifications |
+| `vaani/desktop.py` | Keyboard shortcut through `gsettings` (GNOME and Budgie), launcher, autostart, notifications |
+| `vaani/dock.py` | Pins Vaani to the dock, taskbar or panel: one small backend for each desktop, chosen by `XDG_CURRENT_DESKTOP` |
 | `vaani/config.py` | Typed settings (dataclasses), JSON load/save with merging and owner-only permissions |
 | `vaani/models.py` | Model registry, checksum-verified downloads, Whisper download helpers |
-| `vaani/paths.py` | XDG locations |
+| `vaani/paths.py` | XDG locations, and `write_file`, which replaces a file in one step |
 
 ## Settings compatibility
 

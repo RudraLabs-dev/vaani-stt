@@ -41,15 +41,18 @@ git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
 ```
 
 The installer:
+- checks that this system can run Vaani; if something is missing, it lists it and stops
+  without installing anything;
 - creates a private Python environment in `~/.local/share/vaani/venv`;
-- adds the `vaani` command, an app launcher, and a keyboard shortcut (set automatically on
-  GNOME; on other desktops it prints the steps, see [Keyboard shortcut on other desktops](#keyboard-shortcut-on-other-desktops));
+- adds the `vaani` command, an app launcher (pinned to the dock, taskbar or panel), and a
+  keyboard shortcut (set automatically on GNOME and Budgie; on other desktops it prints the steps, see
+  [Keyboard shortcut on other desktops](#keyboard-shortcut-on-other-desktops));
 - downloads the small offline models.
 
 Recommended extras (one-time, needs sudo):
 
 ```bash
-./scripts/install-system-deps.sh   # libxcb-cursor0, wl-clipboard, libportaudio2, xdotool, pulseaudio-utils
+./scripts/install-system-deps.sh   # XWayland libraries, wl-clipboard, libportaudio2, xdotool, pulseaudio-utils
 ```
 
 Check everything with `vaani doctor`.
@@ -87,13 +90,14 @@ vaani enroll         # register your voice from the terminal
 vaani download --all # fetch every model, for fully offline use
 vaani transcribe rec.wav --offline   # test the pipeline on a recording
 vaani shortcut --binding '<Control><Super>v'
+vaani dock           # pin Vaani to the dock, taskbar or panel (--remove unpins it)
 vaani run --headless # no UI (servers, tiling WMs): control with `vaani toggle`
 vaani doctor         # diagnose microphone, typing, models, keys
 ```
 
 ### Keyboard shortcut on other desktops
 
-On GNOME (Ubuntu's default desktop) Vaani sets the shortcut itself. Other desktops need it once by
+On GNOME (Ubuntu's default desktop) and Budgie Vaani sets the shortcut itself. Other desktops need it once by
 hand: add a custom shortcut that runs `vaani toggle` (use the full path that `vaani shortcut`
 prints if `~/.local/bin` is not on your PATH):
 
@@ -148,9 +152,9 @@ to offline for a while without interrupting you.
   server (PipeWire or PulseAudio), the recorder Vaani uses, the level, and whether the input is muted.
   If the mic stops while you dictate, Vaani now tells you and turns dictation off.
 - **Hindi / emoji / accents come out wrong:** these are pasted via the clipboard.
-  Install `wl-clipboard` or `libxcb-cursor0` (see `install-system-deps.sh`). In
+  Install `wl-clipboard` (`install-system-deps.sh` does). In
   terminals, set Settings → Typing → Paste shortcut to Ctrl+Shift+V.
-- **The voice bar doesn’t float / takes focus:** on Wayland it needs XWayland (`libxcb-cursor0`).
+- **The voice bar doesn’t float / takes focus:** on Wayland it needs the XWayland libraries (see `install-system-deps.sh`).
   Without it Vaani shows only the tray icon while you dictate (you can still open the bar from the tray).
 - **Other people get typed:** register your voice and turn on *Ignore phrases spoken by other people*;
   raise the threshold if needed, or use *Test* to see your match score.
@@ -179,7 +183,8 @@ mic (PipeWire) → noise suppression → speech detection (Silero VAD) → phras
 | `vaani/textproc.py`, `grammar.py` | Commands, punctuation, rule-based and model-based correction |
 | `vaani/typer.py` | Typing backends (RemoteDesktop portal over D-Bus, etc.) |
 | `vaani/ui/` | Tray, voice bar, Settings, voice registration (PySide6) |
-| `vaani/cli.py`, `ipc.py`, `desktop.py` | CLI, single-instance socket, GNOME shortcut/autostart |
+| `vaani/cli.py`, `ipc.py` | CLI, single-instance socket |
+| `vaani/desktop.py`, `dock.py` | Keyboard shortcut, launcher, autostart; pinning to the dock, taskbar or panel |
 
 ## Development
 

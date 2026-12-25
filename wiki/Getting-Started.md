@@ -45,8 +45,8 @@ take keyboard focus, so your text keeps going to the app you are typing in.
 Choose when it appears in **Settings → General → Voice bar**: while voice typing is on
 (the default), always, or never.
 
-On Wayland the bar floats above other windows only through XWayland, which needs the
-`libxcb-cursor0` package (see [Installation](Installation#recommended-system-packages)).
+On Wayland the bar floats above other windows only through XWayland, which needs a few more
+system libraries (see [Installation](Installation#recommended-system-packages)).
 
 ## Choose a mode
 
