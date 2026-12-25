@@ -9,13 +9,13 @@ from typing import Any, Callable, Optional
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGridLayout,
     QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar,
     QPushButton, QScrollArea, QSizePolicy, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
     QWidget,
 )
 
-from .. import SAMPLE_RATE, audio, config, desktop, models, speaker, typer
+from .. import SAMPLE_RATE, audio, config, desktop, models, speaker, tuning, typer
 from ..config import Settings
 from .tasks import run_async
 
@@ -167,8 +167,13 @@ class SettingsDialog(QDialog):
         form.addRow("", _note("Offline keeps all audio on this computer. Hybrid uses the online services "
                               "below when they are configured and reachable, and falls back to offline "
                               "automatically."))
-        form.addRow("Language", self._combo("general", "language", config.LANGUAGES))
-        form.addRow("", _note("For Hinglish typed in Roman letters choose English; for Devanagari choose Hindi."))
+        language = self._combo("general", "language", config.LANGUAGES)
+        form.addRow("Language", language)
+        spoken = self._language_checks()
+        language.currentIndexChanged.connect(lambda: spoken.setEnabled(language.currentData() == "auto"))
+        form.addRow("I speak", spoken)
+        form.addRow("", _note("Auto-detect chooses only between the languages you tick. Fewer languages mean "
+                              "fewer mistakes. Letters of other languages are never typed."))
 
         self.hotkey = self._line("general", "hotkey", "<Control><Super>h")
         apply_btn = QPushButton("Apply shortcut")
@@ -189,6 +194,22 @@ class SettingsDialog(QDialog):
         form.addRow("", self._check("general", "start_on_login", "Start Vaani when I log in"))
         return w
 
+    def _language_checks(self) -> QWidget:
+        w = QWidget()
+        grid = QGridLayout(w)
+        grid.setContentsMargins(0, 0, 0, 0)
+        boxes = {code: QCheckBox(name) for code, name in config.LANGUAGES.items() if code != "auto"}
+        for i, box in enumerate(boxes.values()):
+            grid.addWidget(box, i // 4, i % 4)
+
+        def set_(codes: list[str]) -> None:
+            for code, box in boxes.items():
+                box.setChecked(code in codes)
+
+        self._bind("general", "languages",
+                   lambda: [c for c, box in boxes.items() if box.isChecked()] or config.default_languages(), set_)
+        return w
+
     def _speech_tab(self) -> QWidget:
         w = QWidget()
         layout = QVBoxLayout(w)
@@ -207,8 +228,9 @@ class SettingsDialog(QDialog):
         self.model_combo.currentIndexChanged.connect(self._refresh_model_status)
         f.addRow("Beam size", self._int("asr", "beam_size", 1, 5))
         f.addRow("CPU threads", self._int("asr", "cpu_threads", 0, 32, special="Automatic"))
-        f.addRow("", _note("Bigger models and beams are more accurate but slower. On a 4-core laptop "
-                           "“base” types within ~1 s of a pause; “small” takes about 3× longer."))
+        f.addRow("", _note("Bigger models and beams are more accurate but slower: “small” takes 3 to 4 times "
+                           "as long as “base”. For Hindi in Devanagari you need “small” or bigger; “base” "
+                           "mostly writes Hindi in Roman letters."))
         vocab = QPlainTextEdit()
         vocab.setPlaceholderText("Names and terms you use often, e.g.: Kubernetes, Gaurav, Bengaluru, PostgreSQL")
         vocab.setMaximumHeight(60)
@@ -445,13 +467,18 @@ class SettingsDialog(QDialog):
             self.device_combo.setCurrentIndex(max(0, self.device_combo.findData(current)))
 
     def _refresh_model_status(self) -> None:
-        size = self.model_combo.currentData()
-        if size:
-            self.model_status.setText("✔ Downloaded" if models.whisper_available(size)
-                                      else "Not downloaded yet (downloads automatically on first use)")
+        choice = self.model_combo.currentData()
+        if choice:
+            size = self._model_size()
+            name = f"Here this is “{size}”. " if choice == "auto" else ""
+            self.model_status.setText(name + ("✔ Downloaded" if models.whisper_available(size)
+                                              else "Not downloaded yet. It downloads by itself after you save."))
+
+    def _model_size(self) -> str:
+        return tuning.wanted_model(config.ASRSettings(offline_model=self.model_combo.currentData()))
 
     def _download_model(self) -> None:
-        size = self.model_combo.currentData()
+        size = self._model_size()
         self.model_status.setText(f"Downloading '{size}'… this can take a few minutes.")
 
         def show(_path, error) -> None:

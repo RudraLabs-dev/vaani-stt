@@ -79,11 +79,17 @@ capitalisation, and its tail is sent as a prompt to recognition and grammar.
 ## Recognition (`vaani/asr.py`)
 
 - `LocalWhisper` wraps faster-whisper with conservative decoding: no conditioning on
-  previous text, temperature fallback, and thresholds that drop no-speech segments.
+  previous text, temperature fallback, and thresholds that drop no-speech segments. The
+  language is the most likely one of those the user speaks, and tokens that write letters of
+  other scripts are suppressed (`vaani/languages.py`). So the text given as context for the
+  next phrase never pulls it into another script.
 - `OnlineWhisper` posts WAV audio to any OpenAI-compatible `/audio/transcriptions` endpoint,
   using only the standard library.
 - `Transcriber` picks one per phrase. In hybrid mode an online failure switches to offline
-  for `BACKOFF_SEC` (90 s).
+  for `BACKOFF_SEC` (90 s). It also uses offline for a phrase that comes back in a script the
+  user does not write.
+- The model and CPU threads left on “Automatic” come from `vaani/tuning.py`. While the wanted
+  model is not downloaded yet, `Engine` goes on with `base` and fetches it in the background.
 - `clean_transcript` removes Whisper's typical hallucinations on short noise (“thank you”,
   “thanks for watching”…) and annotations such as `[music]`.
 
@@ -115,6 +121,8 @@ and restore the previous clipboard afterwards.
 | `vaani/desktop.py` | Keyboard shortcut through `gsettings` (GNOME and Budgie), launcher, autostart, notifications |
 | `vaani/dock.py` | Pins Vaani to the dock, taskbar or panel: one small backend for each desktop, chosen by `XDG_CURRENT_DESKTOP` |
 | `vaani/config.py` | Typed settings (dataclasses), JSON load/save with merging and owner-only permissions |
+| `vaani/languages.py` | The scripts of the languages the user speaks; keeps letters of other scripts out of the text |
+| `vaani/tuning.py` | Measures the computer once, and chooses the Whisper model and CPU threads left on “Automatic” |
 | `vaani/models.py` | Model registry, checksum-verified downloads, Whisper download helpers |
 | `vaani/paths.py` | XDG locations, and `write_file`, which replaces a file in one step |
 

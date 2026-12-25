@@ -7,6 +7,7 @@ Vaani follows the XDG base directory rules. If you set `XDG_CONFIG_HOME`, `XDG_D
 |---|---|---|
 | Settings | `~/.config/vaani/settings.json` | Readable only by you. Can hold API keys. See [Settings](Settings) |
 | Models | `~/.local/share/vaani/models/` | ONNX models, and Whisper in `whisper/`. See [Models](Models) |
+| Speed of this computer | `~/.local/share/vaani/speed.json` | Measured once, for the automatic choice of model and CPU threads. See [Models](Models#automatic-choice) |
 | Voice print and voice sample | `~/.local/share/vaani/voice/` | Folder readable only by you. See [Only My Voice](Only-My-Voice) |
 | Typing permission | `~/.local/share/vaani/portal_restore_token` | Lets the portal remember your “Remote desktop” answer |
 | Dock marker | `~/.local/share/vaani/dock_pinned` | The desktops on which Vaani was pinned or unpinned once, so that an upgrade does not pin it again |

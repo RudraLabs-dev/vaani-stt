@@ -19,11 +19,12 @@ import json
 import logging
 import logging.handlers
 import os
+import signal
 import sys
 import time
 from pathlib import Path
 
-from . import APP_NAME, __version__, config, desktop, dock, ipc, models, paths
+from . import APP_NAME, __version__, config, desktop, dock, ipc, models, paths, tuning
 
 
 def _setup_logging(debug: bool) -> None:
@@ -210,21 +211,71 @@ def _download(args: argparse.Namespace) -> int:
         spec = models.MODELS[key]
         state = "ok" if models.is_available(key) else "downloading"
         print(f"{spec.title:45s} {spec.size_mb:6.1f} MB  {state}")
-        last = [0.0]
-
-        def progress(done: int, total: int, last: list = last) -> None:
-            if total and time.monotonic() - last[0] > 0.5:
-                last[0] = time.monotonic()
-                print(f"\r    {done * 100 // total:3d}%", end="", flush=True)
-
-        models.ensure(key, progress)
+        models.ensure(key, _percent())
         print("\r    done ")
-    sizes = args.whisper or [s.asr.offline_model] + ([s.wake.model] if s.wake.enabled else [])
-    for size in dict.fromkeys(sizes):
-        print(f"Whisper '{size}': {'ok' if models.whisper_available(size) else 'downloading…'}")
-        models.ensure_whisper(size)
+    if args.whisper:
+        for size in args.whisper:
+            _download_whisper(size)
+    else:
+        _download_speech_models(s, args.measure)
     print("All models ready for offline use.")
     return 0
+
+
+def _download_speech_models(s: config.Settings, measure: bool) -> None:
+    """The models of the settings. "Automatic" starts with the model that runs everywhere, so
+    that Vaani works even if a bigger one that suits this computer cannot be downloaded."""
+    if s.asr.offline_model == "auto":
+        _download_whisper(tuning.FALLBACK_MODEL)
+    if measure or tuning.needed(s.asr):
+        print("Checking how fast this computer is…")
+        result = tuning.measure()
+        print(f"    a sentence takes about {result.seconds:.1f} s with {result.threads} CPU threads; "
+              f"best model here: '{result.model}'")
+    size = tuning.wanted_model(s.asr)
+    if size != tuning.usable_model(s.asr):
+        print(f"Vaani is ready to use with '{tuning.FALLBACK_MODEL}'. You can stop the next download with "
+              f"Ctrl+C;\nVaani then goes on with it in the background.")
+    try:
+        if size != tuning.FALLBACK_MODEL or s.asr.offline_model != "auto":
+            _download_whisper(size)
+    except Exception as exc:
+        if tuning.usable_model(s.asr) == size:
+            raise
+        logging.getLogger(__name__).info("Download failed", exc_info=True)
+        print(f"\n    could not download it now ({exc}).\n    Vaani works with '{tuning.FALLBACK_MODEL}' "
+              f"until then, and tries again by itself when it starts.")
+    if s.wake.enabled:
+        _download_whisper(s.wake.model)
+
+
+def _download_whisper(size: str) -> None:
+    label = config.WHISPER_MODELS.get(size, size)
+    if models.whisper_available(size):
+        print(f"Whisper {label}  ok")
+        return
+    print(f"Whisper {label}  downloading")
+    # It runs in threads that Python would wait for, so let Ctrl+C end the program at once.
+    # The next download goes on from there.
+    before = signal.signal(signal.SIGINT, signal.SIG_DFL)
+    try:
+        models.ensure_whisper(size, _percent())
+    finally:
+        signal.signal(signal.SIGINT, before)
+    print("\r    done ")
+
+
+def _percent() -> models.ProgressFn:
+    """Shows how far a download is, twice a second at most."""
+    last = 0.0
+
+    def progress(done: int, total: int) -> None:
+        nonlocal last
+        if total and time.monotonic() - last > 0.5:
+            last = time.monotonic()
+            print(f"\r    {min(100, done * 100 // total):3d}%", end="", flush=True)
+
+    return progress
 
 
 def cmd_shortcut(args: argparse.Namespace) -> int:
@@ -321,14 +372,16 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     print("\nModels")
     for key, spec in models.MODELS.items():
         print(f"  {ok(models.is_available(key))} {spec.title}")
-    for size in dict.fromkeys([s.asr.offline_model, s.wake.model]):
+    for size in dict.fromkeys([tuning.wanted_model(s.asr), s.wake.model]):
         print(f"  {ok(models.whisper_available(size))} Whisper {size}")
     print(f"  {ok(speaker.is_enrolled())} Your voice registered")
     print("\nOnline")
     _url, model, key = s.online_asr_endpoint()
     print(f"  {ok(bool(key))} Online speech ({s.asr.online_provider}: {model or '-'})")
     print(f"  {ok(grammar.claude_configured(s.grammar))} Claude grammar credentials (API key or `ant auth login`)")
-    print(f"\nMode: {s.general.mode}   Language: {s.general.language}   Model: {s.asr.offline_model}")
+    print(f"\nMode: {s.general.mode}   Languages: {', '.join(s.spoken_languages())}   "
+          f"Model: {tuning.usable_model(s.asr)}{' (automatic)' if s.asr.offline_model == 'auto' else ''}   "
+          f"CPU threads: {tuning.threads(s.asr) or 'default'}")
     print(f"Settings: {paths.config_file()}\nLog: {paths.log_file()}")
     return 0
 
@@ -405,6 +458,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("download", help="download models for offline use")
     p.add_argument("--all", action="store_true", help="also speaker, voice isolation and strong denoiser models")
     p.add_argument("--whisper", nargs="*", help="Whisper sizes to fetch (default: configured ones)")
+    p.add_argument("--measure", action="store_true",
+                   help="check again how fast this computer is, for the automatic choice of the model")
     p.set_defaults(func=cmd_download)
 
     p = sub.add_parser("shortcut", help="set up the keyboard shortcut (GNOME and Budgie)")

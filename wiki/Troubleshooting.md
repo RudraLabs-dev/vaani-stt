@@ -71,6 +71,8 @@ Raise **Pause that ends a phrase** (default 700 ms) to 1000–1200 ms.
 
 ## Typing is slow
 
+- Run `vaani download --measure`, then restart Vaani. It checks the speed of this computer again
+  and uses the best number of CPU threads, if they are left on *Automatic*.
 - Pick a smaller Whisper model (“base” or “tiny”).
 - Use hybrid mode with Groq: see [Online Services](Online-Services).
 - Keep *Load speech models at startup* on, so the first phrase does not wait for loading.
@@ -97,9 +99,10 @@ Raise **Pause that ends a phrase** (default 700 ms) to 1000–1200 ms.
 
 ## Wrong words or wrong language
 
-- Set the language instead of *Auto-detect*. For Hinglish in Roman letters choose English.
+- In Settings → General → **I speak**, tick only the languages you speak. If you always speak
+  one, choose it instead of *Auto-detect*.
 - Add names and jargon to **My vocabulary**, and fixed spellings to **My words**.
-- Try a bigger model, or an online provider.
+- Try a bigger model, or an online provider. For Hindi in Devanagari you need at least `small`.
 
 ## The wake phrase misbehaves
 

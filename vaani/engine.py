@@ -14,6 +14,8 @@ from __future__ import annotations
 import enum
 import logging
 import queue
+import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -22,7 +24,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from . import SAMPLE_RATE, audio, models, speaker, textproc
+from . import SAMPLE_RATE, audio, models, speaker, textproc, tuning
 from .asr import Transcriber
 from .config import Settings
 from .dsp import PhraseDetector, StreamingDenoiser
@@ -87,6 +89,7 @@ class Engine:
         self._voice_misses = 0  # phrases in a row that failed voice verification
         self._voice_warned = False
         self._wake_warned_at = -1e9
+        self._download: Optional[subprocess.Popen] = None  # fetches a speech model
         self._running = False
         self._threads: list[threading.Thread] = []
         self.last_error = ""
@@ -115,6 +118,8 @@ class Engine:
         with self._lock:
             self._running = False
             self._set_mic(False)
+        if self._download is not None:
+            self._download.terminate()  # the next start goes on with it
         self._task_q.put(("quit",))
         for t in self._threads:
             t.join(timeout=3)
@@ -174,7 +179,7 @@ class Engine:
                     self._task_q.put(("call", typer.close))
             if old.wake.enabled != new.wake.enabled and self._state != State.LISTENING:
                 self._enter_idle()
-        self._task_q.put(("call", lambda: self._transcriber.update(new)))
+        self._task_q.put(("call", self._use_model))
         self._task_q.put(("call", lambda: self._grammar.update(new)))
         if old.speaker != new.speaker:
             self._task_q.put(("call", self._reset_voice_components))
@@ -364,7 +369,7 @@ class Engine:
                     try:
                         self._handle_phrase(task[1])
                     finally:
-                        self.events.busy(self._task_q.qsize() > 0)
+                        self.events.busy(any(task[0] == "phrase" for task in list(self._task_q.queue)))
             except PermissionError as exc:
                 self._error(str(exc))
                 self.stop_listening()
@@ -374,13 +379,48 @@ class Engine:
 
     def _preload(self) -> None:
         s = self.settings
-        size = s.asr.offline_model
-        if s.general.mode != "online" and not models.whisper_available(size):
-            self.events.notice(f"Downloading the '{size}' speech model (one time)…", "info")
+        if s.general.mode != "online":
+            size = tuning.usable_model(s.asr)
+            if not models.whisper_available(size):
+                self.events.notice(f"Downloading the '{size}' speech model (one time)…", "info")
+                models.ensure_whisper(size)
+            if tuning.needed(s.asr):  # the installer normally does this
+                self.events.notice("Checking how fast this computer is (one time)…", "info")
+                try:
+                    tuning.measure()
+                except Exception:
+                    log.warning("Could not measure the speed of this computer", exc_info=True)
+            self._use_model()
         self._transcriber.preload(wake=s.wake.enabled)
         if s.speaker.verify and speaker.is_enrolled():
             self._get_verifier()
         log.info("Models ready")
+
+    def _use_model(self) -> None:
+        """Recognise with the model of the settings, and download it first if needed. That can
+        take long, so until then the user goes on with the model that is already there.
+
+        The download is a program of its own: Python cannot stop one that runs in a thread, so
+        Vaani could not quit before its end."""
+        self._transcriber.update(self.settings)
+        size = tuning.wanted_model(self.settings.asr)
+        if self.settings.general.mode == "online" or self._download is not None or models.whisper_available(size):
+            return
+        self.events.notice(f"Downloading the '{size}' speech model in the background…", "info")
+        self._download = subprocess.Popen([sys.executable, "-m", "vaani", "download", "--whisper", size],
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        threading.Thread(target=self._await_download, args=(self._download, size), name="download",
+                         daemon=True).start()
+
+    def _await_download(self, download: subprocess.Popen, size: str) -> None:
+        code = download.wait()
+        self._download = None
+        if code == 0:
+            self.events.notice(f"The '{size}' speech model is ready", "info")
+            self._task_q.put(("call", self._use_model))
+        elif code > 0:  # below 0: stopped, because Vaani quits
+            self.events.notice(f"Could not download the '{size}' speech model. Check the internet connection and "
+                               f"the free disk space; Vaani tries again when it starts.", "warn")
 
     def _prepare_typer(self) -> None:
         self._get_typer().prepare()

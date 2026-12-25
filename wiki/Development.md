@@ -31,6 +31,8 @@ and a second start only opens the Settings window of the first.
 | `tests/test_platform.py` | Sound-server detection, backend choice, session type, shortcut rules | Nothing (everything is mocked) |
 | `tests/test_dock.py` | Pinning to the dock, taskbar or panel of each desktop | Nothing (small fakes of each panel's settings) |
 | `tests/test_files.py` | Safe writing of settings and other private files, unpacking models | Nothing |
+| `tests/test_languages.py` | Spoken languages, blocked scripts, old settings files | Nothing (one test needs `faster-whisper`) |
+| `tests/test_tuning.py` | Automatic choice of the model and threads, downloads that fail | Nothing |
 | `tests/test_scripts.py` | The installer's check, and the uninstaller, in an empty home directory | Bash |
 | `tests/test_ui.py` | Voice bar and Settings window, drawn into memory | The libraries Qt needs |
 | `tests/test_grammar.py`, `tests/test_voice_gate.py` | Choice of the grammar engine; “only my voice” decisions | Nothing |

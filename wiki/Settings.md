@@ -26,7 +26,8 @@ To go back to all defaults, quit Vaani and delete the file.
 | Setting | Key | Default | Notes |
 |---|---|---|---|
 | Mode | `general.mode` | `hybrid` | `hybrid`, `offline` or `online`. See [Getting Started](Getting-Started#choose-a-mode) |
-| Language | `general.language` | `auto` | `auto`, `en`, `hi`, `bn`, `mr`, `ta`, `te`, `gu`, `pa`, `ur`, `es`, `fr`, `de`. For Hinglish in Roman letters choose English |
+| Language | `general.language` | `auto` | `auto`, `en`, `hi`, `bn`, `mr`, `ta`, `te`, `gu`, `pa`, `ur`, `es`, `fr`, `de` |
+| I speak | `general.languages` | `["en", "hi"]` and the desktop's language | *Auto-detect* chooses only between these, and letters of other languages are never typed |
 | Keyboard shortcut | `general.hotkey` | `<Control><Super>h` | **Apply shortcut** sets it on GNOME and Budgie. Other desktops: [Desktop Support](Desktop-Support#keyboard-shortcut) |
 | Voice bar | `general.overlay` | `active` | `active` (while voice typing is on), `always` or `never` |
 | Stop after silence | `general.auto_stop_silence_sec` | `30` | Seconds without speech before dictation stops. `0` = never |
@@ -41,9 +42,9 @@ To go back to all defaults, quit Vaani and delete the file.
 
 | Setting | Key | Default | Notes |
 |---|---|---|---|
-| Model | `asr.offline_model` | `base` | `tiny`, `base`, `small`, `medium`, `large-v3-turbo`, `distil-small.en`. **Download** fetches it now. See [Models](Models#whisper-models) |
+| Model | `asr.offline_model` | `auto` | `auto` ([the best one this computer is fast enough for](Models#automatic-choice)), `tiny`, `base`, `small`, `medium`, `large-v3-turbo`, `distil-small.en`. **Download** fetches it now. See [Models](Models#whisper-models) |
 | Beam size | `asr.beam_size` | `1` | 1–5. Higher is a little more accurate and slower |
-| CPU threads | `asr.cpu_threads` | `0` | `0` = automatic |
+| CPU threads | `asr.cpu_threads` | `0` | `0` = automatic: [the fastest number, measured once](Models#automatic-choice) |
 | My vocabulary | `asr.vocabulary` | empty | Names and terms to bias recognition towards, for example `Vaani, Rudra Labs, Kubernetes` |
 | (file only) | `asr.compute_type` | `int8` | CTranslate2 compute type |
 

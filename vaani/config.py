@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any
 
 from . import paths
+from .languages import system_language
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ LANGUAGES = {
     "de": "German",
 }
 WHISPER_MODELS = {
+    "auto": "Automatic (the best one this computer is fast enough for)",
     "tiny": "Tiny (fastest, ~75 MB)",
     "base": "Base (fast, ~145 MB)",
     "small": "Small (balanced, ~480 MB)",
@@ -101,10 +103,16 @@ AUDIO_BACKENDS = {
 }
 
 
+def default_languages() -> list[str]:
+    """English, Hindi and the language of the desktop."""
+    return list(dict.fromkeys(["en", "hi", *(c for c in [system_language()] if c in LANGUAGES)]))
+
+
 @dataclass
 class GeneralSettings:
     mode: str = "hybrid"
     language: str = "auto"
+    languages: list = field(default_factory=default_languages)  # "auto" chooses between these
     overlay: str = "active"
     sounds: bool = True
     notifications: bool = True
@@ -143,9 +151,9 @@ class WakeSettings:
 
 @dataclass
 class ASRSettings:
-    offline_model: str = "base"  # "small" is better but ~0.7x realtime on a 4-core CPU
+    offline_model: str = "auto"  # see vaani.tuning
     compute_type: str = "int8"
-    cpu_threads: int = 0  # 0 = automatic
+    cpu_threads: int = 0  # 0 = automatic, see vaani.tuning
     beam_size: int = 1
     vocabulary: str = ""  # names and terms to bias recognition towards
     online_provider: str = "groq"
@@ -206,6 +214,13 @@ class Settings:
         return s
 
     # -- convenience -----------------------------------------------------
+    def spoken_languages(self) -> list[str]:
+        """The languages to expect: the chosen one, or those automatic detection may choose."""
+        if self.general.language != "auto":
+            return [self.general.language]
+        known = [c for c in self.general.languages if c in LANGUAGES and c != "auto"]
+        return known or default_languages()
+
     def online_asr_endpoint(self) -> tuple[str, str, str]:
         """(base_url, model, api_key) for the configured online ASR provider."""
         base, model, env = ONLINE_ASR_PRESETS.get(self.asr.online_provider, ("", "", ""))
@@ -235,6 +250,9 @@ def _merge(target: Any, data: Any) -> None:
         elif isinstance(current, str):
             if isinstance(value, str):
                 setattr(target, f.name, value)
+        elif isinstance(current, list):
+            if isinstance(value, list):
+                setattr(target, f.name, [str(v) for v in value])
         elif isinstance(current, dict):
             if isinstance(value, dict):
                 setattr(target, f.name, {str(k): str(v) for k, v in value.items()})

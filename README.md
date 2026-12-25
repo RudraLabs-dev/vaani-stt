@@ -47,7 +47,8 @@ The installer:
 - adds the `vaani` command, an app launcher (pinned to the dock, taskbar or panel), and a
   keyboard shortcut (set automatically on GNOME and Budgie; on other desktops it prints the steps, see
   [Keyboard shortcut on other desktops](#keyboard-shortcut-on-other-desktops));
-- downloads the small offline models.
+- downloads the small offline models, checks how fast this computer is, and chooses the best
+  speech model it can run well. Nothing needs to be set up before the first use.
 
 Recommended extras (one-time, needs sudo):
 
@@ -158,6 +159,7 @@ to offline for a while without interrupting you.
   Without it Vaani shows only the tray icon while you dictate (you can still open the bar from the tray).
 - **Other people get typed:** register your voice and turn on *Ignore phrases spoken by other people*;
   raise the threshold if needed, or use *Test* to see your match score.
+- **Text in the wrong language:** in Settings → General, tick only the languages you speak.
 - **Too slow:** pick a smaller model (“base” or “tiny”), or use hybrid mode with Groq.
 - **Typing on other desktops:** KDE/wlroots work with `wtype`; any desktop works with
   [`ydotool`](https://github.com/ReimuNotMoe/ydotool) once `ydotoold` is running.

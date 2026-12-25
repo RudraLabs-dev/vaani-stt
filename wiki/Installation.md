@@ -6,7 +6,8 @@
 - Python 3.10 or newer.
 - PipeWire or PulseAudio for the microphone.
 - x86-64. ARM64 should work but is not tested.
-- About 300 MB of disk for the default models, and up to about 2 GB more if you pick a large Whisper model.
+- About 150 MB of disk for the default models, 500 MB more on a fast computer (which gets the
+  `small` Whisper model), and up to about 2 GB more if you pick a large Whisper model.
 
 | System | Status |
 |---|---|
@@ -36,7 +37,10 @@ No `sudo` is needed. The installer:
    (first install only, see [Desktop Support](Desktop-Support#dock-taskbar-or-panel)), and sets
    the keyboard shortcut (automatic on GNOME and Budgie; on other desktops it prints the steps);
 4. downloads the small offline models: speech detection, light noise suppression and the
-   Whisper model from your settings (“base” by default).
+   Whisper model `base`;
+5. checks how fast this computer is (about 20 seconds), and downloads the better model `small`
+   if it can run it well. See [Models](Models#automatic-choice). An upgrade keeps the model
+   and all other settings you chose.
 
 Before it changes anything, the installer checks that this system can run Vaani: the Linux
 version, processor, Python 3.10+, a microphone recorder, the libraries the windows need, and

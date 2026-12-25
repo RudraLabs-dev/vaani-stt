@@ -18,13 +18,16 @@ of each phrase is sent to your speech provider. See [Privacy](Privacy).
 
 **Which languages work?**
 English, Hindi, Bengali, Marathi, Tamil, Telugu, Gujarati, Punjabi, Urdu, Spanish, French and
-German are in the language list, plus *Auto-detect*. Whisper knows more languages. For
-Indian languages a bigger model (`small` or larger) or an online provider gives much better
-results.
+German are in the language list. *Auto-detect* chooses between the languages you tick under
+**Settings → General → I speak**: English, Hindi and the language of your desktop to begin
+with. Letters that none of them uses are never typed. For Indian languages a bigger model
+(`small` or larger) or an online provider gives much better results.
 
 **How do I type Hinglish?**
-Set the language to **English**. Whisper then writes Hindi words in Roman script. For
-Devanagari, set it to **Hindi**.
+It depends on the model. `base` mostly writes Hindi speech in Roman letters, or as an English
+sentence. `small` and bigger models write it in Devanagari. If you set the language to
+**English**, Hindi speech mostly comes out as English sentences: Whisper translates it. With
+`base` that translation is rough, so check it.
 
 **Can I use it in a terminal?**
 Yes. Set **Settings → Typing → Paste shortcut** to Ctrl+Shift+V, so that Hindi and other

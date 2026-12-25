@@ -1,6 +1,7 @@
 """Capture-format handling that differs between PipeWire versions (no hardware needed)."""
 
 import io
+import sys
 
 import numpy as np
 
@@ -13,6 +14,13 @@ def _cap():
 
 def _pcm(values, dtype):
     return np.array(values, dtype=dtype).tobytes()
+
+
+def test_portaudio_without_a_sound_server_is_not_available(monkeypatch, tmp_path):
+    (tmp_path / "sounddevice.py").write_text("raise RuntimeError('Error initializing PortAudio')")
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.delitem(sys.modules, "sounddevice", raising=False)
+    assert not audio.SoundDeviceCapture.available()
 
 
 def test_raw_stream_passes_through():
