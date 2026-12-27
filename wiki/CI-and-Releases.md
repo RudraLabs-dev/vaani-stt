@@ -28,7 +28,7 @@ merge commit (not in a commit of the pull request, which could then not be merge
 
 ### Jobs
 
-The first four are the Tests workflow, which a release runs first. The others are only in a release.
+The first five are the Tests workflow, which a release runs first. The others are only in a release.
 
 1. **Build**: chooses the version (below), builds the sdist and wheel with it, and checks them
    with `twine check`.
@@ -37,14 +37,18 @@ The first four are the Tests workflow, which a release runs first. The others ar
    `libespeak-ng1` and the libraries Qt needs, restores the models from the Actions cache (downloading them the first
    time), then runs the whole test suite, including the end-to-end tests. One test checks that
    `vaani --version` prints the number of the new release.
-4. **All tests passed**: succeeds only if the build, the code checks and every test job did. This is the check
+4. **Install on a new Ubuntu**, on 22.04, 24.04 and 26.04: `.github/scripts/fresh_install.sh`
+   installs the wheel with pipx in an empty container, runs `vaani install`, and starts the app on
+   X11 and on Wayland. It fails if `vaani install` misses a system package that Vaani needs
+   (the list is in `vaani/osdeps.py`), or does not say what to do when `sudo` is refused.
+5. **All tests passed**: succeeds only if the build and all these jobs did. This is the check
    that `main` requires (below).
-5. **Check that releases need approval**: stops the run if the environment `release` has no
+6. **Check that releases need approval**: stops the run if the environment `release` has no
    required reviewers (below).
-6. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
+7. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
    *Vaani X.Y.Z* with the wheel and sdist attached. Release notes are generated from the
    commits and pull requests since the previous release.
-7. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
+8. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
    GitHub release covers this too.
 
 Only one release runs at a time, so two quick pushes never get the same version. A run that

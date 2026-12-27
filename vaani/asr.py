@@ -36,6 +36,7 @@ _MAX_TOKENS = 448  # Whisper's limit for prompt and text together
 _ANNOTATION = re.compile(r"\[[^\]]*\]|\([^)]*(?:music|applause|laugh|silence|noise|blank)[^)]*\)", re.IGNORECASE)
 # One to six letters written six times or more in a row: Whisper got stuck ("अधीच्च्च्च्च्च्च्").
 _STUCK = re.compile(r"([^\s\d!-/:-@\[-`{-~।॥–—…]{1,6}?)\1{5,}")
+_REPEAT_PENALTY = 1.1  # against what is already written, when a phrase is heard again after that
 
 
 @dataclass
@@ -132,8 +133,7 @@ class LocalWhisper:
         seconds = len(samples) / SAMPLE_RATE
         with self._lock:
             language = self._detect_language(samples, spoken)
-            segments, info = self._model.transcribe(
-                samples,
+            options: dict[str, Any] = dict(
                 language=language,
                 suppress_tokens=[-1, *self._foreign_tokens(spoken)],
                 max_new_tokens=self._token_limit(seconds, language, prompt, hotwords),
@@ -148,12 +148,22 @@ class LocalWhisper:
                 compression_ratio_threshold=2.4 if languages.uses_latin(language) else 2.8,
                 temperature=[0.0, 0.2, 0.4],
             )
-            parts = [
-                s.text.strip() for s in segments
-                if not (s.no_speech_prob > 0.6 and s.avg_logprob < -1.0)
-            ]
-        text = clean_transcript(languages.drop_foreign_words(" ".join(p for p in parts if p), spoken), seconds)
+            text, info = self._write(samples, options)
+            if _STUCK.search(text):
+                # The rest of the sentence is lost. Not for every phrase: people do repeat words.
+                again, _ = self._write(samples, {**options, "repetition_penalty": _REPEAT_PENALTY, "temperature": 0.0})
+                if len(_STUCK.sub(r"\1", again)) > len(_STUCK.sub(r"\1", text)):
+                    text = again
+        text = clean_transcript(languages.drop_foreign_words(text, spoken), seconds)
         return Transcript(text, info.language, f"offline:{self.size}", time.monotonic() - t0)
+
+    def _write(self, samples: np.ndarray, options: dict[str, Any]) -> tuple[str, Any]:
+        segments, info = self._model.transcribe(samples, **options)
+        parts = [
+            s.text.strip() for s in segments
+            if not (s.no_speech_prob > 0.6 and s.avg_logprob < -1.0)
+        ]
+        return " ".join(p for p in parts if p), info
 
 
 class OnlineWhisper:

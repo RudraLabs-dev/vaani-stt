@@ -4,6 +4,7 @@ No hardware or desktop needed: system tools are faked.
 """
 
 import subprocess
+import sys
 
 import pytest
 
@@ -250,3 +251,20 @@ def test_an_unreadable_list_is_never_taken_for_an_empty_one(value):
 def test_human_binding():
     assert desktop.human_binding("<Control><Super>h") == "Ctrl+Super+H"
     assert desktop.human_binding("<Primary><Shift>F9") == "Ctrl+Shift+F9"
+
+
+@pytest.mark.parametrize("busy", [True, False])
+def test_vaani_ends_at_once_while_a_model_is_still_downloading(busy):
+    """Python would crash if it shut down normally while native code runs in a thread."""
+    code = f"""
+import atexit, threading, time
+from vaani import cli
+atexit.register(print, "normal shutdown")
+if {busy}:
+    threading.Thread(target=time.sleep, args=(60,), daemon=True).start()
+print("stopped")
+raise SystemExit(cli._end(3))
+"""
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30, check=False)
+    assert done.returncode == 3, done.stderr
+    assert done.stdout.split("\n")[:-1] == (["stopped"] if busy else ["stopped", "normal shutdown"])

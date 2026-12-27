@@ -200,6 +200,24 @@ def test_letters_that_whisper_repeats_are_typed_once(heard, typed):
     assert recogniser(fake).transcribe(SECOND, ["hi"]).text == typed
 
 
+@pytest.mark.parametrize("first, again, typed, passes", [
+    ("पूलिस अदीच्च्च्च्च्च्च्च्", "पूलिस अदीच्छक चंदर सेखर", "पूलिस अदीच्छक चंदर सेखर", 2),
+    ("पूलिस अदीच्च्च्च्च्च्च्च्", "पू", "पूलिस अदीच्", 2),  # the second text is worse
+    ("धातुएं धातुएं भी हैं।", "", "धातुएं धातुएं भी हैं।", 1),
+])
+def test_a_phrase_is_heard_again_when_whisper_gets_stuck(monkeypatch, first, again, typed, passes):
+    fake = FakeWhisper([])
+    hear = fake.transcribe
+
+    def transcribe(samples, **kw):
+        fake.text = again if "repetition_penalty" in kw else first
+        return hear(samples, **kw)
+
+    monkeypatch.setattr(fake, "transcribe", transcribe)
+    assert recogniser(fake).transcribe(SECOND, ["hi"]).text == typed
+    assert len(fake.calls) == passes
+
+
 @pytest.fixture
 def transcriber(monkeypatch):
     monkeypatch.setattr(models, "whisper_available", lambda size: True)

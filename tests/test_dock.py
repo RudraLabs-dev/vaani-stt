@@ -71,7 +71,7 @@ def test_pin_keeps_the_other_apps(favourites):
 
 def test_upgrade_does_not_pin_again_after_the_user_unpinned(favourites, monkeypatch):
     monkeypatch.setattr(desktop, "registered_shortcut", lambda: "<Control><Super>h")
-    install = cli.argparse.Namespace(autostart=False)
+    install = cli.argparse.Namespace(autostart=False, no_system_packages=True)
     cli.cmd_install(install)
     assert "vaani.desktop" in favourites
     favourites.remove("vaani.desktop")

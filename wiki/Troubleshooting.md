@@ -32,8 +32,8 @@ The log is `~/.local/state/vaani/vaani.log`. For more detail, quit Vaani and sta
 
 ## Hindi, emoji or accents come out wrong
 
-These are pasted through the clipboard. Install `wl-clipboard` with
-`./scripts/install-system-deps.sh`. In terminals, set **Settings → Typing → Paste shortcut**
+These are pasted through the clipboard. They need `wl-clipboard`, which
+`vaani install` adds. In terminals, set **Settings → Typing → Paste shortcut**
 to Ctrl+Shift+V.
 
 ## The shortcut does nothing
@@ -47,8 +47,8 @@ to Ctrl+Shift+V.
 
 ## The voice bar does not float, or takes focus
 
-On Wayland it needs XWayland, which needs the XWayland libraries from
-`install-system-deps.sh`. Without them, Vaani shows only the
+On Wayland it needs XWayland, which needs the libraries that
+`vaani install` adds. Without them, Vaani shows only the
 tray icon while you dictate. You can still open the bar from the tray.
 
 ## Other people's speech gets typed

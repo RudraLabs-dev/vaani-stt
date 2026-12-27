@@ -92,7 +92,8 @@ capitalisation, and its tail is sent as a prompt to recognition and grammar.
   model is not downloaded yet, `Engine` goes on with `base` and fetches it in the background.
 - `clean_transcript` removes Whisper's typical hallucinations on short noise (“thank you”,
   “thanks for watching”…) and annotations such as `[music]`, and writes letters only once
-  where Whisper got stuck and repeated them six times or more.
+  where Whisper got stuck and repeated them six times or more. Offline, such a phrase is first
+  heard a second time with a penalty on repeats, because the rest of the sentence is lost otherwise.
 
 ## Grammar (`vaani/grammar.py`, `vaani/textproc.py`)
 
@@ -120,6 +121,7 @@ and restore the previous clipboard afterwards.
 | `vaani/ipc.py` | A line-based Unix socket (`$XDG_RUNTIME_DIR/vaani.sock`). It keeps one instance running, and carries `toggle`, `start`, `stop`, `status`, `settings`, `reload`, `quit` and `ping` |
 | `vaani/ui/` | Tray, voice bar, Settings window, voice registration dialog (PySide6) |
 | `vaani/desktop.py` | Keyboard shortcut through `gsettings` (GNOME and Budgie), launcher, autostart, notifications |
+| `vaani/osdeps.py` | The only list of the system packages Vaani needs; finds and installs the missing ones for `vaani install` and `install.sh` |
 | `vaani/dock.py` | Pins Vaani to the dock, taskbar or panel: one small backend for each desktop, chosen by `XDG_CURRENT_DESKTOP` |
 | `vaani/config.py` | Typed settings (dataclasses), JSON load/save with merging and owner-only permissions |
 | `vaani/languages.py` | The scripts of the languages the user speaks; keeps letters of other scripts out of the text |
