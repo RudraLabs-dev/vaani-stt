@@ -14,14 +14,8 @@ on:
       - "vaani/**"
       - "scripts/**"
       - "pyproject.toml"
+  # Every pull request, also for docs only: main accepts none without the check "All tests passed".
   pull_request:
-    paths:
-      - "vaani/**"
-      - "scripts/**"
-      - "tests/**"
-      - "pyproject.toml"
-      - ".github/workflows/release.yml"
-      - ".github/scripts/**"
   workflow_dispatch:
 
 permissions:
@@ -120,6 +114,21 @@ jobs:
         env:
           VAANI_RELEASE_VERSION: ${{ needs.build.outputs.version }}
         run: pytest -q
+
+  tests-passed:
+    # The ruleset of main requires this check by its name, so never put a version in it.
+    name: All tests passed
+    needs: [build, test]
+    if: always() # a skipped check would count as passed
+    runs-on: ubuntu-latest
+    steps:
+      - name: The build and every test job must have succeeded
+        env:
+          BUILD: ${{ needs.build.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "Build: $BUILD, tests: $TEST"
+          [[ "$BUILD" == success && "$TEST" == success ]]
 
   approval-check:
     name: Check that releases need approval
