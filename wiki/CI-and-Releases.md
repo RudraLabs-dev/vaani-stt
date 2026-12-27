@@ -1,27 +1,34 @@
 # CI and Releases
 
-Two GitHub Actions workflows run on this repository.
+Three GitHub Actions workflows run on this repository.
 
 | Workflow | File | Runs when | Does |
 |---|---|---|---|
-| **Release** | `.github/workflows/release.yml` | App code changes on `main`; pull requests; manual run | Builds and tests a new version, and releases it after approval |
+| **Tests** | `.github/workflows/tests.yml` | Every pull request; manual run; the start of every release | Builds the package and tests it. Never releases anything |
+| **Release** | `.github/workflows/release.yml` | App code changes on `main`; manual run | Runs the tests for a new version, and releases it after approval |
 | **Wiki** | `.github/workflows/wiki.yml` | Anything in `wiki/` changes on `main`; manual run | Publishes `wiki/` to this wiki |
 
-## Release workflow
+So in the **Actions** list, a run called *Tests: …* belongs to a pull request, and only *New release from
+main* is a release.
+
+## Tests and Release workflows
 
 ### When it runs
 
 | Event | Paths | Result |
 |---|---|---|
 | Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → **PyPI** |
-| Pull request | all | Build → test only, no release |
-| Manual (Actions → Release → Run workflow) | | On `main`: a full release, with approval. On other branches: build and test only |
+| Pull request | all | **Tests** only: build → test, no release |
+| Manual (Actions → Release → Run workflow) | | On `main`: a full release, with approval. On other branches: nothing |
+| Manual (Actions → Tests → Run workflow) | | Build → test only, on any branch |
 
 Changes to anything else (`README.md`, `docs/`, `wiki/`, `tests/` alone) do not create a
 release. To push a code change without releasing, put `[skip ci]` in the message of the
 merge commit (not in a commit of the pull request, which could then not be merged).
 
 ### Jobs
+
+The first four are the Tests workflow, which a release runs first. The others are only in a release.
 
 1. **Build**: chooses the version (below), builds the sdist and wheel with it, and checks them
    with `twine check`.
@@ -69,7 +76,7 @@ Until this is done, the run fails after the tests and releases nothing. Then cho
 The ruleset `Protect-main` (**Settings → Rules → Rulesets**) blocks deleting `main` and force
 pushes, and accepts changes only through a pull request with a green **All tests passed**.
 Require only that check: GitHub matches checks by their exact name, and the names of the test
-jobs contain the version, so they change with every release.
+jobs contain the version in a release.
 
 ### How the version is chosen
 
