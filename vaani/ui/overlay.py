@@ -1,4 +1,4 @@
-"""The floating voice bar (like the Windows voice typing panel).
+"""The floating voice bar.
 
 It never takes keyboard focus (on X11/XWayland), so the text keeps going to the
 app you are typing in. Drag it anywhere; click the mic to start/stop.

@@ -66,7 +66,7 @@ Ordered by impact.
 1. **IBus input-method engine.** This is the native way to insert text on Linux.
    It works in every toolkit, on Wayland and X11, and handles Hindi and other
    Unicode text directly without the clipboard. It can also show *live partial
-   text* (preedit) while you speak, like Windows. Keep portal/ydotool as fallbacks.
+   text* (preedit) while you speak. Keep portal/ydotool as fallbacks.
 2. **Streaming recognition.** Show words as you speak (sherpa-onnx streaming
    zipformer, or chunked Whisper with local agreement), and commit the final text
    at each pause.

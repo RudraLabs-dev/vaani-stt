@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 name = "vaani-stt"
 # The version comes from the git tag: see [tool.setuptools_scm] below.
 dynamic = ["version"]
-description = "Hybrid (offline + online) voice typing for Linux desktops, in the spirit of Windows Voice Typing"
+description = "Hybrid (offline + online) voice typing for Linux desktops"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

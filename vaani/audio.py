@@ -488,7 +488,7 @@ def read_wav(path: Path, rate: int = SAMPLE_RATE) -> np.ndarray:
 
 
 # --------------------------------------------------------------------------
-# Feedback sounds (like the Windows voice typing chime)
+# Feedback sounds
 # --------------------------------------------------------------------------
 
 _TONES = {
