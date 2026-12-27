@@ -37,7 +37,7 @@ change and releases it automatically ([CI and Releases](CI-and-Releases)).
 
 ## Packaging
 
-1. **PyPI + pipx** for early adopters: prepared in CI, to be switched on.
+1. **PyPI + pipx** for early adopters: done, see [Installation](Installation#install-with-pipx).
 2. **Flatpak on Flathub** as the main channel: the microphone, typing, shortcuts and
    clipboard already go through portals.
 3. **`.deb`** for apt users, with the system packages as dependencies.

@@ -59,9 +59,9 @@ See [Roadmap](Roadmap).
 Not yet. Streaming recognition with live text is planned.
 
 **Is it on PyPI, Flathub or apt?**
-Releases are on the GitHub [Releases page](https://github.com/RudraLabs-dev/vaani-stt/releases).
-Publishing to PyPI (as `vaani-stt`) is prepared and will be switched on later. Flatpak and
-`.deb` packages are planned: see [Roadmap](Roadmap).
+It is on [PyPI](https://pypi.org/project/vaani-stt/) as `vaani-stt`: see
+[Installation](Installation#install-with-pipx). Flatpak and `.deb` packages are planned: see
+[Roadmap](Roadmap).
 
 **Why is the package called `vaani-stt` and not `vaani`?**
 The name `vaani` is taken on PyPI by an unrelated project. The command, the app and the

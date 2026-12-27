@@ -38,10 +38,14 @@ window or a terminal. It runs on Ubuntu and other Linux desktops.
 ## Quick start
 
 ```bash
-git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
-./scripts/install.sh
+sudo apt install pipx && pipx ensurepath    # once; then open a new terminal
+pipx install "vaani-stt[all]"
+vaani install
+vaani download
 vaani
 ```
+
+To install from source, or if something is missing, see [Installation](Installation).
 
 Click into a text box, press **Ctrl + Super + H** and talk. Pause briefly after each
 phrase and it gets typed. Press the shortcut again, or say **“stop listening”**, to stop.

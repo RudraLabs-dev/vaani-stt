@@ -1,6 +1,6 @@
 # Vaani: release plan
 
-Status today (v0.1.2): a working app installed from source with
+Status today (v0.1.5): a working app, installed from PyPI with pipx or from source with
 `scripts/install.sh`. Voice typing has been tested on Ubuntu 26.04 (GNOME Wayland, Python 3.14,
 PipeWire 1.6, 4-core CPU, no GPU) and Ubuntu 24.04 (GNOME Wayland, Python 3.12,
 PipeWire 1.0, 12 cores).
@@ -26,7 +26,7 @@ This document covers how to get from here to a public 1.0 that people install wi
 
 | Decision | Options | Recommendation |
 |---|---|---|
-| Name | **Decided:** app name “Vaani”, command and import package `vaani`, repository [RudraLabs-dev/vaani-stt](https://github.com/RudraLabs-dev/vaani-stt), PyPI/pip name `vaani-stt` (`vaani` is taken on PyPI by an unrelated macOS app). | Still to do: a trademark search on the IP India e-Register (classes 9 and 42), because several other speech products are called “Vaani”: PyPI `vaani`, `vaani-voice` and `vaani-speech-to-text`, a macOS dictation app, and IISc’s Project Vaani speech dataset. Reserve `vaani-stt` on PyPI with the first preview release. |
+| Name | **Decided:** app name “Vaani”, command and import package `vaani`, repository [RudraLabs-dev/vaani-stt](https://github.com/RudraLabs-dev/vaani-stt), PyPI/pip name `vaani-stt` (`vaani` is taken on PyPI by an unrelated macOS app). | Still to do: a trademark search on the IP India e-Register (classes 9 and 42), because several other speech products are called “Vaani”: PyPI `vaani`, `vaani-voice` and `vaani-speech-to-text`, a macOS dictation app, and IISc’s Project Vaani speech dataset. `vaani-stt` is ours on PyPI since v0.1.5. |
 | App ID | **Decided:** `io.github.RudraLabs_dev.vaani_stt` (Flathub maps `_` back to `-` in the GitHub URL). | Set in `vaani/__init__.py`. When packaging, use it for the Flatpak ID, the `.desktop` file and the metainfo `<id>`. |
 | License | **Decided:** Apache-2.0 (`LICENSE` at the repository root). | Before publishing, confirm the third-party licenses in section 6 are compatible. |
 | Default online provider | Groq / OpenAI for speech; Claude for grammar | Ship with online **off until the user adds a key**. Hybrid with no keys already behaves as offline. |
@@ -35,10 +35,9 @@ This document covers how to get from here to a public 1.0 that people install wi
 ## 2. Packaging and distribution (in order)
 
 ### Phase 1: PyPI + pipx (quick, for early adopters)
-- `pipx install vaani`, then `vaani install` (launcher, icon, shortcut).
-- **Done:** CI builds the sdist and wheel for every release and can publish them with PyPI
-  Trusted Publishing. Still to do: register the pending publisher on PyPI and set the
-  `PYPI_PUBLISH` repository variable (wiki page “CI and Releases”).
+- `pipx install "vaani-stt[all]"`, then `vaani install` (launcher, icon, shortcut) and `vaani download`.
+- **Done:** CI builds the sdist and wheel for every release and publishes them with PyPI
+  Trusted Publishing, since v0.1.5 (wiki page “CI and Releases”).
 - Models still download on first use; SHA-256 checksums are already pinned in `vaani/models.py`.
 
 ### Phase 2: Flatpak on Flathub (main channel for end users)
@@ -139,9 +138,9 @@ Add a `THIRD_PARTY_NOTICES` file generated from the final dependency set.
    Bump `Settings.version` and add a migration whenever a setting's meaning changes.
 3. **Done:** every code change merged into `main` is released after approval. CI builds and
    tests it, picks the next version from the `vX.Y.Z` tags (the next patch; raise
-   `minimum_version` in `pyproject.toml` to start a new minor or major series), waits for approval, tags the commit,
-   creates a GitHub Release with generated notes, and publishes to PyPI once that is switched
-   on. Still to do: open the Flathub PR from CI.
+   `minimum_version` in `pyproject.toml` to start a new minor or major series),
+   waits for approval, tags the commit, creates a GitHub Release with generated notes, and
+   publishes to PyPI. Still to do: open the Flathub PR from CI.
 4. Run a beta channel (Flathub beta, PyPI pre-releases) for two weeks before each minor release.
 
 ## 8. Milestones
