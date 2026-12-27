@@ -42,6 +42,9 @@ more pushes follow, only the newest one waits, and its release contains all of t
 
 ### Approving a release
 
+The names of the jobs show the version, for example *Release v0.1.7 on GitHub*. The name of the
+run itself cannot: GitHub fixes it at the start, before the version is chosen.
+
 When the tests have passed, GitHub tells the reviewers. Open the run under **Actions**, then
 **Review deployments** → `release` → **Approve and deploy** or **Reject**. After a rejection
 nothing is released, no tag is created, and the next release gets the same number.

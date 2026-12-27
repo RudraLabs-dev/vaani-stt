@@ -32,6 +32,8 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The version is chosen in the first job, so it cannot be in the name of the run.
+# The names of the other jobs show it, also where a release waits for approval.
 jobs:
   build:
     name: Build package
@@ -70,7 +72,7 @@ jobs:
           if-no-files-found: error
 
   test:
-    name: Test (Python ${{ matrix.python }})
+    name: Test v${{ needs.build.outputs.version }} (Python ${{ matrix.python }})
     needs: build
     runs-on: ubuntu-latest
     strategy:
@@ -139,7 +141,7 @@ jobs:
           fi
 
   github-release:
-    name: GitHub release
+    name: Release v${{ needs.build.outputs.version }} on GitHub
     needs: [build, test, approval-check]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -166,7 +168,7 @@ jobs:
             --generate-notes
 
   pypi:
-    name: Publish to PyPI
+    name: Publish v${{ needs.build.outputs.version }} to PyPI
     needs: [build, github-release]
     # Off until PyPI Trusted Publishing is set up: then set the repository
     # variable PYPI_PUBLISH to "true" (see the wiki page "CI and Releases").
