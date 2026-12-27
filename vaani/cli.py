@@ -21,6 +21,7 @@ import logging.handlers
 import os
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -67,17 +68,28 @@ def cmd_run(args: argparse.Namespace) -> int:
     if ipc.is_running():
         return _remote(args.then or "settings")
     if args.headless:
-        return _run_headless(args)
+        return _end(_run_headless(args))
     from .ui.app import run_gui
 
-    return run_gui(then=args.then)
+    return _end(run_gui(then=args.then))
+
+
+def _end(code: int) -> int:
+    """End the program when Vaani has stopped, also while a thread is still loading or
+    downloading a model, as on the first start. Python cannot stop such a thread, and
+    crashes if native code goes on in it while Python shuts down. So then leave without
+    that: everything is saved by now, and the next start goes on with the download."""
+    if threading.active_count() > 1:
+        logging.getLogger(__name__).info("Ending while busy: %s", ", ".join(t.name for t in threading.enumerate()))
+        logging.shutdown()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
+    return code
 
 
 def _run_headless(args: argparse.Namespace) -> int:
     """No UI: controlled with `vaani toggle` etc. Useful on servers/minimal WMs."""
-    import signal
-    import threading
-
     from .engine import Engine, EngineEvents
 
     class PrintEvents(EngineEvents):
