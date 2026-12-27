@@ -103,11 +103,11 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.local/share/vaani/models
-          key: vaani-models-${{ hashFiles('vaani/models.py') }}-whisper-base-tiny
+          key: vaani-models-${{ hashFiles('vaani/models.py') }}-whisper-base-small-tiny
 
       - name: Download models
-        # Needed by the end-to-end engine tests; quick when the cache was restored.
-        run: vaani download --all --whisper base tiny
+        # Needed by the end-to-end and Hindi tests; quick when the cache was restored.
+        run: vaani download --all --whisper base small tiny
 
       - name: Run tests
         # Not `python -m pytest`: that would import the source folder.
