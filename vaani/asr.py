@@ -34,6 +34,8 @@ _HALLUCINATIONS = {
 }
 _MAX_TOKENS = 448  # Whisper's limit for prompt and text together
 _ANNOTATION = re.compile(r"\[[^\]]*\]|\([^)]*(?:music|applause|laugh|silence|noise|blank)[^)]*\)", re.IGNORECASE)
+# One to six letters written six times or more in a row: Whisper got stuck ("अधीच्च्च्च्च्च्च्").
+_STUCK = re.compile(r"([^\s\d!-/:-@\[-`{-~।॥–—…]{1,6}?)\1{5,}")
 
 
 @dataclass
@@ -45,7 +47,8 @@ class Transcript:
 
 
 def clean_transcript(text: str, audio_seconds: float) -> str:
-    text = _ANNOTATION.sub("", text).strip()
+    # "\ufffd" is half a letter: the text ended at the token limit.
+    text = _STUCK.sub(r"\1", _ANNOTATION.sub("", text).replace("\ufffd", "")).strip()
     norm = re.sub(r"[^a-z ]", " ", text.lower())
     norm = " ".join(norm.split())
     if norm in _HALLUCINATIONS and audio_seconds < 3.0:
@@ -103,12 +106,14 @@ class LocalWhisper:
         found = {name[2:-2]: p for name, p in self._model.model.detect_language(self._model.encode(features))[0]}
         return max(spoken, key=lambda code: found.get(code, 0.0))
 
-    def _token_limit(self, seconds: float, *hints: Optional[str]) -> Optional[int]:
+    def _token_limit(self, seconds: float, language: str, *hints: Optional[str]) -> Optional[int]:
         """The most tokens a phrase can hold, with room to spare. On noise Whisper can repeat
         itself until its own limit, which takes many seconds on a slow computer.
 
         None (its own limit) if the phrase, the prompt and the hotwords may need all of that."""
-        limit = 30 + round(25 * seconds)
+        # Whisper has few whole words of the languages with their own letters: one letter of
+        # Hindi often takes two or three tokens.
+        limit = 30 + round((25 if languages.uses_latin(language) else 60) * seconds)
         half = _MAX_TOKENS // 2
         used = sum(min(half, len(self._model.hf_tokenizer.encode(h).ids)) for h in hints if h)
         return limit if used + limit <= _MAX_TOKENS - 8 else None
@@ -131,7 +136,7 @@ class LocalWhisper:
                 samples,
                 language=language,
                 suppress_tokens=[-1, *self._foreign_tokens(spoken)],
-                max_new_tokens=self._token_limit(seconds, prompt, hotwords),
+                max_new_tokens=self._token_limit(seconds, language, prompt, hotwords),
                 beam_size=self.beam_size,
                 condition_on_previous_text=False,
                 without_timestamps=True,
