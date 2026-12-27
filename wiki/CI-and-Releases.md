@@ -24,8 +24,8 @@ release. To push a code change without releasing, put `[skip ci]` in the commit 
 
 1. **Build**: chooses the version (below), builds the sdist and wheel with it, and checks them
    with `twine check`.
-2. **Test**, on Python 3.10, 3.12 and 3.14: installs that wheel with all extras and
-   `libespeak-ng1`, restores the models from the Actions cache (downloading them the first
+2. **Test**, on Python 3.10, 3.12 and 3.14: installs that wheel with all extras,
+   `libespeak-ng1` and the libraries Qt needs, restores the models from the Actions cache (downloading them the first
    time), then runs the whole test suite, including the end-to-end tests. One test checks that
    `vaani --version` prints the number of the new release.
 3. **Check that releases need approval**: stops the run if the environment `release` has no
