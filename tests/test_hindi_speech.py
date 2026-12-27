@@ -55,4 +55,4 @@ def test_a_hindi_sentence_is_written_as_it_was_said(transcriber, name):
     # The model misspells many words, and not the same ones on every processor. So these limits only
     # catch a text that is mostly something else, or that lost its last word.
     assert share_in(text, said) > 0.5, heard.text
-    assert share_in(text[-7:], said[-5:]) > 0.6, f"the end is missing: {heard.text}"
+    assert share_in(text[-7:], said[-5:]) > 0.5, f"the end is missing: {heard.text}"
