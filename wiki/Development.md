@@ -5,7 +5,7 @@
 ```bash
 git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
 python3 -m venv .venv && .venv/bin/pip install -e ".[all,dev]"
-.venv/bin/vaani download --all --whisper base tiny     # models for the end-to-end tests
+.venv/bin/vaani download --all --whisper base small tiny     # models for the end-to-end tests
 sudo apt install libespeak-ng1                         # speech synthesis for the wake/command tests
 ```
 
@@ -40,6 +40,7 @@ and a second start only opens the Settings window of the first.
 | `tests/test_ui.py` | Voice bar and Settings window, drawn into memory | The libraries Qt needs |
 | `tests/test_grammar.py`, `tests/test_voice_gate.py` | Choice of the grammar engine; “only my voice” decisions | Nothing |
 | `tests/test_engine.py` | End-to-end engine on recorded audio: dictation, only-my-voice, microphone failure, watchdogs | Models from `vaani download --all` and Whisper `base` |
+| `tests/test_hindi_speech.py` | Hindi sentences read by people: not cut, no repeated letters, not something else | Whisper `small` |
 | `tests/test_wake_and_commands.py` | Wake phrase and voice commands on synthesised speech | `libespeak-ng`, Whisper `base` and `tiny` |
 
 Tests that need models or espeak-ng are **skipped** when those are missing, so a quick

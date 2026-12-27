@@ -92,7 +92,8 @@ capitalisation, and its tail is sent as a prompt to recognition and grammar.
   model is not downloaded yet, `Engine` goes on with `base` and fetches it in the background.
 - `clean_transcript` removes Whisper's typical hallucinations on short noise (“thank you”,
   “thanks for watching”…) and annotations such as `[music]`, and writes letters only once
-  where Whisper got stuck and repeated them six times or more.
+  where Whisper got stuck and repeated them six times or more. Offline, such a phrase is first
+  heard a second time with a penalty on repeats, because the rest of the sentence is lost otherwise.
 
 ## Grammar (`vaani/grammar.py`, `vaani/textproc.py`)
 
