@@ -14,11 +14,12 @@ Two GitHub Actions workflows run on this repository.
 | Event | Paths | Result |
 |---|---|---|
 | Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → **PyPI** |
-| Pull request | the same, plus `tests/**`, the workflow and its script | Build → test only, no release |
+| Pull request | all | Build → test only, no release |
 | Manual (Actions → Release → Run workflow) | | On `main`: a full release, with approval. On other branches: build and test only |
 
 Changes to anything else (`README.md`, `docs/`, `wiki/`, `tests/` alone) do not create a
-release. To push a code change without releasing, put `[skip ci]` in the commit message.
+release. To push a code change without releasing, put `[skip ci]` in the message of the
+merge commit (not in a commit of the pull request, which could then not be merged).
 
 ### Jobs
 
@@ -28,12 +29,14 @@ release. To push a code change without releasing, put `[skip ci]` in the commit 
    `libespeak-ng1` and the libraries Qt needs, restores the models from the Actions cache (downloading them the first
    time), then runs the whole test suite, including the end-to-end tests. One test checks that
    `vaani --version` prints the number of the new release.
-3. **Check that releases need approval**: stops the run if the environment `release` has no
+3. **All tests passed**: succeeds only if the build and every test job did. This is the check
+   that `main` requires (below).
+4. **Check that releases need approval**: stops the run if the environment `release` has no
    required reviewers (below).
-4. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
+5. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
    *Vaani X.Y.Z* with the wheel and sdist attached. Release notes are generated from the
    commits and pull requests since the previous release.
-5. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
+6. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
    GitHub release covers this too.
 
 Only one release runs at a time, so two quick pushes never get the same version. A run that
@@ -41,6 +44,9 @@ waits for approval counts as running: the next push waits until you approve or r
 more pushes follow, only the newest one waits, and its release contains all of them.
 
 ### Approving a release
+
+The names of the jobs show the version, for example *Release v0.1.7 on GitHub*. The name of the
+run itself cannot: GitHub fixes it at the start, before the version is chosen.
 
 When the tests have passed, GitHub tells the reviewers. Open the run under **Actions**, then
 **Review deployments** → `release` → **Approve and deploy** or **Reject**. After a rejection
@@ -56,6 +62,13 @@ Set this up once, as an administrator of the repository:
 
 Until this is done, the run fails after the tests and releases nothing. Then choose
 **Re-run failed jobs** on the page of that run.
+
+### Protection of `main`
+
+The ruleset `Protect-main` (**Settings → Rules → Rulesets**) blocks deleting `main` and force
+pushes, and accepts changes only through a pull request with a green **All tests passed**.
+Require only that check: GitHub matches checks by their exact name, and the names of the test
+jobs contain the version, so they change with every release.
 
 ### How the version is chosen
 

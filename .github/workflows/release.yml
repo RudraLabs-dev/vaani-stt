@@ -14,14 +14,8 @@ on:
       - "vaani/**"
       - "scripts/**"
       - "pyproject.toml"
+  # Every pull request, also for docs only: main accepts none without the check "All tests passed".
   pull_request:
-    paths:
-      - "vaani/**"
-      - "scripts/**"
-      - "tests/**"
-      - "pyproject.toml"
-      - ".github/workflows/release.yml"
-      - ".github/scripts/**"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +26,8 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The version is chosen in the first job, so it cannot be in the name of the run.
+# The names of the other jobs show it, also where a release waits for approval.
 jobs:
   build:
     name: Build package
@@ -70,7 +66,7 @@ jobs:
           if-no-files-found: error
 
   test:
-    name: Test (Python ${{ matrix.python }})
+    name: Test v${{ needs.build.outputs.version }} (Python ${{ matrix.python }})
     needs: build
     runs-on: ubuntu-latest
     strategy:
@@ -119,6 +115,21 @@ jobs:
           VAANI_RELEASE_VERSION: ${{ needs.build.outputs.version }}
         run: pytest -q
 
+  tests-passed:
+    # The ruleset of main requires this check by its name, so never put a version in it.
+    name: All tests passed
+    needs: [build, test]
+    if: always() # a skipped check would count as passed
+    runs-on: ubuntu-latest
+    steps:
+      - name: The build and every test job must have succeeded
+        env:
+          BUILD: ${{ needs.build.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "Build: $BUILD, tests: $TEST"
+          [[ "$BUILD" == success && "$TEST" == success ]]
+
   approval-check:
     name: Check that releases need approval
     needs: [build, test]
@@ -139,7 +150,7 @@ jobs:
           fi
 
   github-release:
-    name: GitHub release
+    name: Release v${{ needs.build.outputs.version }} on GitHub
     needs: [build, test, approval-check]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -166,7 +177,7 @@ jobs:
             --generate-notes
 
   pypi:
-    name: Publish to PyPI
+    name: Publish v${{ needs.build.outputs.version }} to PyPI
     needs: [build, github-release]
     # Off until PyPI Trusted Publishing is set up: then set the repository
     # variable PYPI_PUBLISH to "true" (see the wiki page "CI and Releases").
