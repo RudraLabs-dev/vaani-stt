@@ -54,7 +54,7 @@ backend=(/usr/lib/*/libweston-*/headless-backend.so)
 as_user weston --backend="$(basename "${backend[0]}")" --socket=wayland-9 >/tmp/weston.log 2>&1 &
 
 starts() {
-    local name="$1" pid
+    local name="$1" pid code
     shift
     as_user "$@" vaani run >/tmp/app.log 2>&1 &
     pid=$!
@@ -62,7 +62,7 @@ starts() {
         if as_user vaani status >/dev/null 2>&1; then
             echo "$name: the app runs"
             as_user vaani quit
-            wait "$pid" || fail "$name: the app did not quit cleanly"
+            wait "$pid" || { code=$?; tail -n 40 /tmp/app.log /home/tester/.local/state/vaani/vaani.log; fail "$name: the app ended with exit code $code"; }
             return
         fi
         kill -0 "$pid" 2>/dev/null || break
