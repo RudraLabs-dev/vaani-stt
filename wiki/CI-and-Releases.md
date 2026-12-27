@@ -13,7 +13,7 @@ Two GitHub Actions workflows run on this repository.
 
 | Event | Paths | Result |
 |---|---|---|
-| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → PyPI (when switched on) |
+| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → **PyPI** |
 | Pull request | the same, plus `tests/**`, the workflow and its script | Build → test only, no release |
 | Manual (Actions → Release → Run workflow) | | On `main`: a full release, with approval. On other branches: build and test only |
 
@@ -33,7 +33,8 @@ release. To push a code change without releasing, put `[skip ci]` in the commit 
 4. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
    *Vaani X.Y.Z* with the wheel and sdist attached. Release notes are generated from the
    commits and pull requests since the previous release.
-5. **Publish to PyPI**: only when switched on (below).
+5. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
+   GitHub release covers this too.
 
 Only one release runs at a time, so two quick pushes never get the same version. A run that
 waits for approval counts as running: the next push waits until you approve or reject it. If
@@ -89,9 +90,10 @@ Try it locally:
 python3 .github/scripts/next_version.py        # prints the next version, changes nothing
 ```
 
-### Switching on PyPI publishing
+### PyPI publishing
 
-Publishing uses PyPI **Trusted Publishing**, so no API token is stored in GitHub.
+This is switched on since v0.1.5. Publishing uses PyPI **Trusted Publishing**, so no API token is stored in GitHub.
+This is how it was set up:
 
 1. On [pypi.org](https://pypi.org/manage/account/publishing/), add a *pending publisher*:
    project `vaani-stt`, owner `RudraLabs-dev`, repository `vaani-stt`, workflow
@@ -99,10 +101,10 @@ Publishing uses PyPI **Trusted Publishing**, so no API token is stored in GitHub
 2. In the GitHub repository: **Settings → Environments → New environment** named `pypi`.
    It needs no reviewers: this job runs only after the release was approved.
 3. **Settings → Secrets and variables → Actions → Variables → New repository variable**:
-   `PYPI_PUBLISH` = `true`.
+   `PYPI_PUBLISH` = `true`. It must be a repository variable, not a secret or a variable of an
+   environment. Without it the job is skipped; delete it to switch publishing off.
 
-From the next release on, the *Publish to PyPI* job uploads the same wheel and sdist that
-are attached to the GitHub release. A version number can be uploaded to PyPI only once,
+A version number can be uploaded to PyPI only once,
 even if it is deleted later.
 
 ### When a release fails

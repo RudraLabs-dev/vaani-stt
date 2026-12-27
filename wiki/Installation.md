@@ -20,7 +20,30 @@
 
 More detail per desktop: [Desktop Support](Desktop-Support).
 
-## Install from source (recommended)
+## Install with pipx
+
+Every release is on [PyPI](https://pypi.org/project/vaani-stt/) as `vaani-stt`. The name
+`vaani` belongs to an unrelated project there. The command is still `vaani`.
+
+```bash
+sudo apt install pipx && pipx ensurepath    # once; then open a new terminal
+pipx install "vaani-stt[all]"
+vaani install            # launcher, icon and keyboard shortcut; add --autostart to start at login
+vaani download           # offline models, chosen for this computer
+```
+
+[pipx](https://pipx.pypa.io/) keeps Vaani in its own Python environment. Plain
+`pip install` outside a virtual environment is refused on Ubuntu 24.04 and newer. `[all]` adds
+the Claude grammar engine and the PortAudio microphone backend, as the installer from source does.
+
+pipx does not check this system first. If Vaani does not start or cannot hear you, install the
+[recommended system packages](#recommended-system-packages) and run `vaani doctor`.
+
+The [Releases page](https://github.com/RudraLabs-dev/vaani-stt/releases) has the same wheel
+(`.whl`) and source archive to download. Install that with
+`pipx install ./vaani_stt-<version>-py3-none-any.whl`.
+
+## Install from source
 
 ```bash
 git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
@@ -60,7 +83,15 @@ If `~/.local/bin` is not on your `PATH` yet, log out and back in, or use the ful
 ./scripts/install-system-deps.sh
 ```
 
-This asks before it runs `sudo apt-get install` for:
+Without the source folder, install the same packages directly:
+
+```bash
+sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+    libxcb-render-util0 libxcb-shape0 libxcb-util1 libxcb-xkb1 libxkbcommon-x11-0 libx11-xcb1 \
+    wl-clipboard libportaudio2 xdotool pulseaudio-utils
+```
+
+The script asks before it runs `sudo apt-get install`. The packages are for:
 
 | Package | Why |
 |---|---|
@@ -82,22 +113,13 @@ vaani doctor          # add --mic for a 3-second microphone test
 It lists the microphone backends, typing methods, models, online keys and file locations,
 with ✔ or ✘ for each.
 
-## Install a released package
+## Upgrade
 
-Every release on the [Releases page](https://github.com/RudraLabs-dev/vaani-stt/releases)
-has a wheel (`.whl`) and a source archive. With [pipx](https://pipx.pypa.io/):
+With pipx:
 
 ```bash
-pipx install ./vaani_stt-<version>-py3-none-any.whl
-vaani install            # launcher, icon and keyboard shortcut
-vaani download           # offline models
+pipx upgrade vaani-stt
 ```
-
-Publishing to PyPI is prepared but not switched on yet. When it is, `pipx install vaani-stt`
-will replace the first command. The PyPI name is `vaani-stt` because `vaani` belongs to an
-unrelated project. The command is still `vaani`.
-
-## Upgrade
 
 From source:
 
@@ -105,12 +127,14 @@ From source:
 cd vaani-stt && git pull && ./scripts/install.sh
 ```
 
-The installer upgrades the existing environment in place. Settings, models and your voice
-print are kept. With pipx, install the newer wheel with `pipx install --force`.
+The installer upgrades the existing environment in place. Both ways keep your settings, models
+and voice print.
 
 Restart Vaani after upgrading: `vaani quit`, then `vaani`.
 
 ## Uninstall
+
+Installed from source:
 
 ```bash
 ./scripts/uninstall.sh            # keeps settings, models and your voice print
@@ -120,3 +144,15 @@ Restart Vaani after upgrading: `vaani quit`, then `vaani`.
 The uninstaller quits Vaani, removes the keyboard shortcut, the icon on the dock, taskbar or
 panel, the command, the launcher, the icon, autostart and the Python environment, and forgets
 the typing permission. A shortcut that you added by hand stays: remove it in your desktop's settings.
+
+Installed with pipx:
+
+```bash
+vaani quit; vaani shortcut --remove; vaani dock --remove
+pipx uninstall vaani-stt
+rm -f ~/.local/share/applications/vaani.desktop ~/.config/autostart/vaani.desktop \
+      ~/.local/share/icons/hicolor/scalable/apps/vaani.svg
+```
+
+This keeps your settings, models and voice print. To delete them too:
+`rm -rf ~/.config/vaani ~/.local/share/vaani ~/.local/state/vaani`.

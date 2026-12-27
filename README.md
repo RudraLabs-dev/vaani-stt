@@ -35,6 +35,22 @@ x86-64; ARM64 should work but is untested.
 
 ## Install
 
+### With pipx
+
+```bash
+sudo apt install pipx && pipx ensurepath    # once; then open a new terminal
+pipx install "vaani-stt[all]"
+vaani install                               # app launcher and keyboard shortcut; add --autostart to start at login
+vaani download                              # offline models, chosen for this computer
+```
+
+The package on [PyPI](https://pypi.org/project/vaani-stt/) is called `vaani-stt`; the command is `vaani`.
+To upgrade, run `pipx upgrade vaani-stt`. pipx does not check the system libraries as the
+installer below does: if Vaani does not start, see
+[Installation](https://github.com/RudraLabs-dev/vaani-stt/wiki/Installation#recommended-system-packages).
+
+### From source
+
 ```bash
 git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
 ./scripts/install.sh            # user install, no sudo; add --autostart to start at login
@@ -50,7 +66,7 @@ The installer:
 - downloads the small offline models, checks how fast this computer is, and chooses the best
   speech model it can run well. Nothing needs to be set up before the first use.
 
-Recommended extras (one-time, needs sudo):
+Recommended extras (one-time, needs sudo, from the source folder):
 
 ```bash
 ./scripts/install-system-deps.sh   # XWayland libraries, wl-clipboard, libportaudio2, xdotool, pulseaudio-utils

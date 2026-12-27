@@ -11,7 +11,7 @@ Vaani follows the XDG base directory rules. If you set `XDG_CONFIG_HOME`, `XDG_D
 | Voice print and voice sample | `~/.local/share/vaani/voice/` | Folder readable only by you. See [Only My Voice](Only-My-Voice) |
 | Typing permission | `~/.local/share/vaani/portal_restore_token` | Lets the portal remember your “Remote desktop” answer |
 | Dock marker | `~/.local/share/vaani/dock_pinned` | The desktops on which Vaani was pinned or unpinned once, so that an upgrade does not pin it again |
-| Python environment | `~/.local/share/vaani/venv/` | Created by `scripts/install.sh` |
+| Python environment | `~/.local/share/vaani/venv/` | Created by `scripts/install.sh`. pipx keeps its own, see `pipx environment` |
 | Log | `~/.local/state/vaani/vaani.log` | Rotates at 1 MB, keeping two old files |
 | Control socket | `$XDG_RUNTIME_DIR/vaani.sock` (else `/tmp/vaani-<uid>/vaani.sock`) | Used by `vaani toggle` and the other control commands |
 | Command | `~/.local/bin/vaani` | A link into the Python environment |
@@ -29,7 +29,7 @@ Vaani follows the XDG base directory rules. If you set `XDG_CONFIG_HOME`, `XDG_D
 | Be asked for the typing permission again | Delete `~/.local/share/vaani/portal_restore_token` |
 | Delete your voice data | Settings → My voice → **Delete my voice data** |
 | Free disk space | Delete unused Whisper sizes in `~/.local/share/vaani/models/whisper` |
-| Remove everything | `./scripts/uninstall.sh --purge` |
+| Remove everything | `./scripts/uninstall.sh --purge`, or with pipx see [Uninstall](Installation#uninstall) |
 
 ## Backing up
 
