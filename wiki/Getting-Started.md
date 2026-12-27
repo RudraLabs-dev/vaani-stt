@@ -46,7 +46,7 @@ Choose when it appears in **Settings → General → Voice bar**: while voice ty
 (the default), always, or never.
 
 On Wayland the bar floats above other windows only through XWayland, which needs a few more
-system libraries (see [Installation](Installation#recommended-system-packages)).
+system libraries (see [Installation](Installation#system-packages)).
 
 ## Choose a mode
 

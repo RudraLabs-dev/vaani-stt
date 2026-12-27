@@ -29,6 +29,7 @@ and a second start only opens the Settings window of the first.
 | `tests/test_textproc.py` | Commands, spoken punctuation, polishing, replacements, wake matching | Nothing |
 | `tests/test_audio.py` | Recorder stream parsing and failure reporting | Nothing |
 | `tests/test_platform.py` | Sound-server detection, backend choice, session type, shortcut rules | Nothing (everything is mocked) |
+| `tests/test_osdeps.py` | Which system packages are missing, and installing them | Nothing (a fake system); `.github/scripts/fresh_install.sh` does it for real in a container |
 | `tests/test_dock.py` | Pinning to the dock, taskbar or panel of each desktop | Nothing (small fakes of each panel's settings) |
 | `tests/test_files.py` | Safe writing of settings and other private files, unpacking models | Nothing |
 | `tests/test_languages.py` | Spoken languages, blocked scripts, old settings files | Nothing (one test needs `faster-whisper`) |
@@ -74,6 +75,7 @@ vaani/
   config.py      settings
   models.py      model registry and downloads
   desktop.py     keyboard shortcut, launcher, autostart
+  osdeps.py      the system packages Vaani needs, and installing them
   dock.py        pinning to the dock, taskbar or panel of each desktop
   cli.py ipc.py paths.py
   ui/            PySide6 tray, voice bar, Settings, enrollment

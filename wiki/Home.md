@@ -40,7 +40,7 @@ window or a terminal. It runs on Ubuntu and other Linux desktops.
 ```bash
 sudo apt install pipx && pipx ensurepath    # once; then open a new terminal
 pipx install "vaani-stt[all]"
-vaani install
+vaani install      # asks for your password if system packages are missing
 vaani download
 vaani
 ```

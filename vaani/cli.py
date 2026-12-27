@@ -8,7 +8,7 @@
     vaani download        fetch models ahead of time (for offline use)
     vaani shortcut        set up the keyboard shortcut (GNOME and Budgie)
     vaani dock            pin Vaani to the dock, taskbar or panel
-    vaani install         add launcher, icon, dock icon and shortcut for this user
+    vaani install         add missing system packages, launcher, icon, dock icon and shortcut
     vaani doctor          diagnose microphone, typing, models and keys
 """
 
@@ -24,7 +24,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import APP_NAME, __version__, config, desktop, dock, ipc, models, paths, tuning
+from . import APP_NAME, __version__, config, desktop, dock, ipc, models, osdeps, paths, tuning
 
 
 def _setup_logging(debug: bool) -> None:
@@ -321,6 +321,11 @@ def cmd_dock(args: argparse.Namespace) -> int:
 
 
 def cmd_install(args: argparse.Namespace) -> int:
+    if os.geteuid() == 0 and os.environ.get("SUDO_USER"):
+        print("Run `vaani install` without sudo: the launcher and the shortcut are for your own user. "
+              "It asks for the password itself if it needs it.", file=sys.stderr)
+        return 1
+    can_run = args.no_system_packages or osdeps.ensure()
     entry = desktop.install_launcher()
     print(f"Launcher installed: {entry}")
     if not desktop.registered_shortcut():  # prints the steps if this desktop needs it by hand
@@ -333,12 +338,12 @@ def cmd_install(args: argparse.Namespace) -> int:
         s.general.start_on_login = True
         config.save(s)
         print("Vaani will start automatically when you log in.")
-    return 0
+    if not can_run:
+        print("\nVaani cannot start yet: system packages are missing (see above).")
+    return 0 if can_run else 1
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
-    import shutil
-
     from . import audio, grammar, speaker, typer
 
     s = config.load()
@@ -346,6 +351,9 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     print(f"{APP_NAME} {__version__}  (Python {sys.version.split()[0]})")
     print(f"Session: {typer.session_type()} / {os.environ.get('XDG_CURRENT_DESKTOP', '?')}")
     print(f"Running: {ok(ipc.is_running())}")
+    gone = osdeps.missing()
+    print(f"System packages: {ok(not gone)}"
+          + (f" missing: {' '.join(p.name for p in gone)} (run `vaani install`)" if gone else ""))
     print("\nMicrophone")
     print(f"  Sound server: {audio.sound_server() or 'unknown (pactl missing)'}")
     print(f"  pw-record: {ok(audio.PipeWireCapture.available())}   parec: {ok(audio.PulseCapture.available())}   "
@@ -367,8 +375,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     for name, avail in report.items():
         print(f"  {ok(avail)} {name}")
     print(f"  → automatic choice: {typer.auto_backend()}")
-    if typer.session_type() == "wayland" and not shutil.which("wl-copy"):
-        print("  tip: `sudo apt install wl-clipboard` for Hindi/Unicode typing")
     print("\nModels")
     for key, spec in models.MODELS.items():
         print(f"  {ok(models.is_available(key))} {spec.title}")
@@ -472,8 +478,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--remove", action="store_true", help="unpin it")
     p.set_defaults(func=cmd_dock)
 
-    p = sub.add_parser("install", help="add launcher, icon, dock icon and shortcut for this user")
+    p = sub.add_parser("install", help="add missing system packages (asks for your password), launcher, "
+                                       "icon, dock icon and shortcut")
     p.add_argument("--autostart", action="store_true", help="also start at login")
+    p.add_argument("--no-system-packages", action="store_true", help="do not check or install system packages")
     p.set_defaults(func=cmd_install)
 
     p = sub.add_parser("doctor", help="check the setup")

@@ -51,7 +51,7 @@ Flatpak fits this app well because everything it needs already goes through port
 
 ### Phase 3: `.deb` for Ubuntu/Debian users who prefer apt
 - Build with `dh-virtualenv` or bundle a venv under `/opt/vaani`. Host a PPA or GitHub Releases.
-- The package can depend on `wl-clipboard` and `libxcb-cursor0`, so users don't have to run `install-system-deps.sh`.
+- The package can depend on `wl-clipboard` and `libxcb-cursor0`, so `vaani install` does not have to add them.
 
 ### Optional later
 - Snap (strict confinement needs the audio-record and remote-desktop interfaces; review effort is higher).
