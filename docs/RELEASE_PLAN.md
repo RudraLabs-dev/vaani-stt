@@ -87,7 +87,7 @@ Ordered by impact.
 
 - **CI (GitHub Actions):** done: `pytest` on Python 3.10, 3.12 and 3.14 (unit tests plus
   end-to-end engine tests, with the models cached), then the wheel and sdist build
-  (`.github/workflows/release.yml`). Still to add: ruff and mypy (both are set up in
+  (`.github/workflows/tests.yml`). Still to add: ruff and mypy (both are set up in
   `pyproject.toml` and report nothing on the current code), the Flatpak build, and a UI
   smoke test under `QT_QPA_PLATFORM=offscreen`.
 - **Test matrix:** Ubuntu 22.04 / 24.04 / 26.04, Fedora (GNOME), Kubuntu (KDE), an X11 session,
