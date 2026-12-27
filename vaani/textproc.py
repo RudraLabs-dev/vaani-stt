@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 # --------------------------------------------------------------------------
-# Voice commands (whole-utterance), like Windows voice typing
+# Voice commands (whole-utterance)
 # --------------------------------------------------------------------------
 
 

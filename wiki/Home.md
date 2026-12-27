@@ -1,8 +1,7 @@
 # Vaani: voice typing for Linux
 
 Vaani types what you say into the app you are using: an editor, a browser, a chat
-window or a terminal. It works like **Windows Voice Typing (Win + H)**, on Ubuntu and
-other Linux desktops.
+window or a terminal. It runs on Ubuntu and other Linux desktops.
 
 - **Offline:** Whisper speech recognition runs on your computer, and nothing leaves it.
 - **Online:** a cloud speech service (Groq, OpenAI or your own server), faster and more accurate on a slow CPU.

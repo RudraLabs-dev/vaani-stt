@@ -1,7 +1,7 @@
 # Vaani: voice typing for Linux
 
-Vaani types what you say into any app (editor, browser, chat, terminal), like
-**Windows Voice Typing (Win + H)**, on Ubuntu and other Linux desktops.
+Vaani types what you say into any app (editor, browser, chat, terminal) on
+Ubuntu and other Linux desktops.
 
 It works **offline** (Whisper on your computer), **online** (faster and more
 accurate cloud speech), or **hybrid** (online when available, offline otherwise).
