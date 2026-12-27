@@ -196,8 +196,8 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[all,dev]"
 .venv/bin/python -m pytest          # unit + end-to-end engine tests (recorded audio, no mic)
 ```
 
-Every code change merged into `main` is tested and released as a new version by GitHub
-Actions. The wiki is written in [`wiki/`](wiki/) and published by CI: edit it there, not in
+Every code change merged into `main` is tested by GitHub Actions and released as a new version
+after approval. The wiki is written in [`wiki/`](wiki/) and published by CI: edit it there, not in
 the browser. Details: [CI and Releases](https://github.com/RudraLabs-dev/vaani-stt/wiki/CI-and-Releases).
 
 Release plans: [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md).

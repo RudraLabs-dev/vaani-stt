@@ -1,8 +1,9 @@
 name: Release
 
-# Every change to the app on main is tested, built and released as a new
-# version (GitHub Release with the wheel and sdist, and PyPI once enabled).
-# Pull requests only run the tests and the build.
+# Every change to the app on main is built with its new version number, and that
+# package is tested. Then the run waits: nothing is released (GitHub Release with
+# the wheel and sdist, and PyPI once enabled) before a reviewer of the
+# environment "release" approves it. Pull requests only run the build and the tests.
 # How versions are chosen: .github/scripts/next_version.py
 # Details: wiki page "CI and Releases" (source: wiki/CI-and-Releases.md).
 
@@ -32,8 +33,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  build:
+    name: Build package
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all tags: they decide the next version
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Choose the version
+        id: version
+        run: |
+          version="$(python .github/scripts/next_version.py)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### Version $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build sdist and wheel
+        env:
+          # The tag does not exist yet: it is created with the release.
+          SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VAANI_STT: ${{ steps.version.outputs.version }}
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
   test:
     name: Test (Python ${{ matrix.python }})
+    needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -54,8 +92,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libespeak-ng1
 
-      - name: Install Vaani
-        run: python -m pip install -e ".[all,dev]"
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Install the built package
+        # The tests check the same wheel that will be released, not the source folder.
+        run: python -m pip install "$(ls dist/*.whl)[all,dev]"
 
       - name: Restore models
         uses: actions/cache@v6
@@ -68,47 +112,38 @@ jobs:
         run: vaani download --all --whisper base tiny
 
       - name: Run tests
-        run: python -m pytest -q
+        # Not `python -m pytest`: that would import the source folder.
+        env:
+          VAANI_RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        run: pytest -q
 
-  build:
-    name: Build package
-    needs: test
+  approval-check:
+    name: Check that releases need approval
+    needs: [build, test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    permissions:
+      actions: read # to read the environment
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # all tags: they decide the next version
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-
-      - name: Choose the version
-        id: version
+      # Without required reviewers GitHub would not wait, and would release at once.
+      - name: The environment "release" must have required reviewers
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(python .github/scripts/next_version.py --write)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "### Version $version" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Build sdist and wheel
-        run: |
-          python -m pip install --upgrade build twine
-          python -m build
-          python -m twine check --strict dist/*
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: dist/
-          if-no-files-found: error
+          rules="$(gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '.protection_rules[].type')" || rules=""
+          if ! grep -qx required_reviewers <<<"$rules"; then
+            echo "::error::Nothing was released. Add required reviewers in Settings > Environments > release, then re-run the failed jobs."
+            exit 1
+          fi
 
   github-release:
     name: GitHub release
-    needs: build
+    needs: [build, test, approval-check]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment:
+      name: release # waits here until a reviewer approves
+      url: https://github.com/${{ github.repository }}/releases/tag/v${{ needs.build.outputs.version }}
     permissions:
       contents: write
     steps:

@@ -1,13 +1,12 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 # Distribution name (pip/PyPI): "vaani" is taken on PyPI by an unrelated project.
 # The import package, the `vaani` command and the app name stay "Vaani".
 name = "vaani-stt"
-# The version comes from vaani/__init__.py. CI sets the exact number of each
-# release there before building (see .github/scripts/next_version.py).
+# The version comes from the git tag: see [tool.setuptools_scm] below.
 dynamic = ["version"]
 description = "Hybrid (offline + online) voice typing for Linux desktops, in the spirit of Windows Voice Typing"
 readme = "README.md"
@@ -41,7 +40,7 @@ claude = ["anthropic>=2.0"]
 # Alternative microphone backend (needs the system libportaudio2 package).
 portaudio = ["sounddevice>=0.4"]
 all = ["anthropic>=2.0", "sounddevice>=0.4"]
-dev = ["pytest>=8", "ruff>=0.17", "mypy>=2.5"]
+dev = ["pytest>=8", "setuptools-scm>=8", "ruff>=0.17", "mypy>=2.5"]
 
 [project.scripts]
 vaani = "vaani.cli:main"
@@ -52,8 +51,18 @@ include = ["vaani*"]
 [tool.setuptools.package-data]
 vaani = ["resources/*.svg"]
 
-[tool.setuptools.dynamic]
-version = { attr = "vaani.__version__" }
+[tool.setuptools_scm]
+# On the tag v0.1.3 the version is 0.1.3. Later commits are 0.1.3+g<commit>, so that an
+# install from source always shows the release it is based on.
+version_scheme = "only-version"
+local_scheme = "node-and-date"
+# Without git and without a tag, installing must still work.
+fallback_version = "0+unknown"
+
+[tool.vaani]
+# The lowest number the next release may have. CI releases the next patch by itself; raise this
+# (for example to 0.2.0) to start a new minor or major series. See .github/scripts/next_version.py.
+minimum_version = "0.1.0"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
