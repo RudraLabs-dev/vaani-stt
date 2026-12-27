@@ -51,7 +51,8 @@ the portal dialog.
 
 ## Checks
 
-The code has no findings from these tools. Their settings are in `pyproject.toml`:
+The code has no findings from these tools, and CI fails if one appears. The settings of `ruff` and
+`mypy` are in `pyproject.toml`:
 
 ```bash
 .venv/bin/ruff check .              # likely mistakes and style
@@ -130,7 +131,7 @@ Add a `ModelSpec` with its URL, size and SHA-256 to `MODELS` in `vaani/models.py
 ## Contributing
 
 1. Create a branch and make your change, with tests.
-2. Open a pull request. CI builds the package and tests it on Python 3.10, 3.12 and 3.14.
+2. Open a pull request. CI builds the package, runs the checks above and tests it on Python 3.10, 3.12 and 3.14.
 3. After it is merged into `main`, CI prepares a new version and releases it once it is approved:
    see [CI and Releases](CI-and-Releases).
 
