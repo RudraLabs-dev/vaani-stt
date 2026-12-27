@@ -178,6 +178,28 @@ def test_short_phrases_get_a_token_limit():
     assert [c["max_new_tokens"] for c in fake.calls] == [55, None, None]
 
 
+def test_a_hindi_sentence_may_need_more_tokens():
+    """A real sentence of 5.9 s was cut at the limit for English (178 tokens)."""
+    fake = FakeWhisper([])
+    recogniser(fake).transcribe(np.zeros(round(5.92 * 16000), dtype=np.float32), ["hi"])
+    assert fake.calls[0]["max_new_tokens"] == 385
+
+
+@pytest.mark.parametrize("heard, typed", [
+    ("पूलिस अदीच्च्च्च्च्च्च्च्च्च्च्च्", "पूलिस अदीच्"),
+    ("वाला सबेद वूँँँँँँँँँ\ufffd", "वाला सबेद वूँ"),
+    ("और सोने जेसे तत\ufffd", "और सोने जेसे तत"),
+    ("धातुएं धातुएं भी हैं।", "धातुएं धातुएं भी हैं।"),
+    ("ज़्यादा अच्छा, हाहाहा", "ज़्यादा अच्छा, हाहाहा"),
+    ("no no no no no no no", "no no no no no no no"),
+    ("Call 10000000 ........ ------", "Call 10000000 ........ ------"),
+])
+def test_letters_that_whisper_repeats_are_typed_once(heard, typed):
+    fake = FakeWhisper([])
+    fake.text = heard
+    assert recogniser(fake).transcribe(SECOND, ["hi"]).text == typed
+
+
 @pytest.fixture
 def transcriber(monkeypatch):
     monkeypatch.setattr(models, "whisper_available", lambda size: True)

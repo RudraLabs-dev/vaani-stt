@@ -65,6 +65,34 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  code-checks:
+    name: Code checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install the package and its tools
+        # mypy also reads the types of the libraries that Vaani uses.
+        run: python -m pip install ".[all,dev]"
+
+      # Each check runs even if the one before it failed, to show everything at once.
+      - name: Likely mistakes and style (ruff)
+        run: ruff check --output-format=github .
+
+      - name: Types (mypy)
+        if: ${{ !cancelled() }}
+        run: mypy
+
+      - name: Shell scripts (shellcheck)
+        if: ${{ !cancelled() }}
+        run: shellcheck scripts/*.sh .github/scripts/*.sh
+
   test:
     name: Test v${{ needs.build.outputs.version }} (Python ${{ matrix.python }})
     needs: build
@@ -139,22 +167,24 @@ jobs:
   tests-passed:
     # The ruleset of main requires this check by its name, so never put a version in it.
     name: All tests passed
-    needs: [build, test, fresh-install]
+    needs: [build, code-checks, test, fresh-install]
     if: always() # a skipped check would count as passed
     runs-on: ubuntu-latest
     steps:
-      - name: The build and every test job must have succeeded
+      - name: The build, the code checks and every test job must have succeeded
         env:
           BUILD: ${{ needs.build.result }}
+          CHECKS: ${{ needs.code-checks.result }}
           TEST: ${{ needs.test.result }}
           FRESH: ${{ needs.fresh-install.result }}
         run: |
-          echo "Build: $BUILD, tests: $TEST, install on a new Ubuntu: $FRESH"
-          [[ "$BUILD" == success && "$TEST" == success && "$FRESH" == success ]]
+          echo "Build: $BUILD, code checks: $CHECKS, tests: $TEST, install on a new Ubuntu: $FRESH"
+          [[ "$BUILD" == success && "$CHECKS" == success && "$TEST" == success \
+             && "$FRESH" == success ]]
 
   approval-check:
     name: Check that releases need approval
-    needs: [build, test, fresh-install]
+    needs: [build, code-checks, test, fresh-install]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
