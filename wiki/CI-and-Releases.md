@@ -4,7 +4,7 @@ Two GitHub Actions workflows run on this repository.
 
 | Workflow | File | Runs when | Does |
 |---|---|---|---|
-| **Release** | `.github/workflows/release.yml` | App code changes on `main`; pull requests; manual run | Tests, builds, and releases a new version |
+| **Release** | `.github/workflows/release.yml` | App code changes on `main`; pull requests; manual run | Builds and tests a new version, and releases it after approval |
 | **Wiki** | `.github/workflows/wiki.yml` | Anything in `wiki/` changes on `main`; manual run | Publishes `wiki/` to this wiki |
 
 ## Release workflow
@@ -13,47 +13,75 @@ Two GitHub Actions workflows run on this repository.
 
 | Event | Paths | Result |
 |---|---|---|
-| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Test → build → **GitHub release** → PyPI (when switched on) |
-| Pull request | the same, plus `tests/**`, the workflow and its script | Test → build only, no release |
-| Manual (Actions → Release → Run workflow) | | On `main`: a full release. On other branches: test and build only |
+| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → PyPI (when switched on) |
+| Pull request | the same, plus `tests/**`, the workflow and its script | Build → test only, no release |
+| Manual (Actions → Release → Run workflow) | | On `main`: a full release, with approval. On other branches: build and test only |
 
 Changes to anything else (`README.md`, `docs/`, `wiki/`, `tests/` alone) do not create a
 release. To push a code change without releasing, put `[skip ci]` in the commit message.
 
 ### Jobs
 
-1. **Test**, on Python 3.10, 3.12 and 3.14: installs Vaani with all extras and `libespeak-ng1`,
-   restores the models from the Actions cache (downloading them the first time), then runs
-   the whole test suite, including the end-to-end tests.
-2. **Build**: chooses the version (below), builds the sdist and wheel, and checks them with
-   `twine check`.
-3. **GitHub release**: creates the tag `vX.Y.Z` on the tested commit and a release named
+1. **Build**: chooses the version (below), builds the sdist and wheel with it, and checks them
+   with `twine check`.
+2. **Test**, on Python 3.10, 3.12 and 3.14: installs that wheel with all extras,
+   `libespeak-ng1` and the libraries Qt needs, restores the models from the Actions cache (downloading them the first
+   time), then runs the whole test suite, including the end-to-end tests. One test checks that
+   `vaani --version` prints the number of the new release.
+3. **Check that releases need approval**: stops the run if the environment `release` has no
+   required reviewers (below).
+4. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
    *Vaani X.Y.Z* with the wheel and sdist attached. Release notes are generated from the
    commits and pull requests since the previous release.
-4. **Publish to PyPI**: only when switched on (below).
+5. **Publish to PyPI**: only when switched on (below).
 
-Only one release runs at a time, so two quick pushes never get the same version.
+Only one release runs at a time, so two quick pushes never get the same version. A run that
+waits for approval counts as running: the next push waits until you approve or reject it. If
+more pushes follow, only the newest one waits, and its release contains all of them.
+
+### Approving a release
+
+When the tests have passed, GitHub tells the reviewers. Open the run under **Actions**, then
+**Review deployments** → `release` → **Approve and deploy** or **Reject**. After a rejection
+nothing is released, no tag is created, and the next release gets the same number.
+
+Set this up once, as an administrator of the repository:
+
+1. **Settings → Environments → New environment**, named exactly `release`.
+2. Tick **Required reviewers**, add who may approve (up to six; one approval is enough) and
+   click **Save protection rules**.
+3. Leave **Prevent self-review** off if the same person merges and approves.
+4. Untick **Allow administrators to bypass configured protection rules**, so nobody skips it.
+
+Until this is done, the run fails after the tests and releases nothing. Then choose
+**Re-run failed jobs** on the page of that run.
 
 ### How the version is chosen
 
-The starting point is `__version__` in `vaani/__init__.py`. `pyproject.toml` reads the
-version from there. `.github/scripts/next_version.py` compares it with the existing `vX.Y.Z`
+The starting point is `minimum_version` in `pyproject.toml`. `.github/scripts/next_version.py` compares it with the existing `vX.Y.Z`
 tags:
 
-| `__version__` | Existing releases | Next release |
+| `minimum_version` | Existing releases | Next release |
 |---|---|---|
 | 0.1.0 | none | **0.1.0** |
 | 0.1.0 | v0.1.0 | **0.1.1** |
 | 0.1.0 | v0.1.0 … v0.1.5 | **0.1.6** |
 | 0.2.0 | v0.1.0 … v0.1.6 | **0.2.0** |
-| 0.1.0 | v0.2.3 | ✘ fails: raise `__version__` first |
+| 0.1.0 | v0.2.3 | ✘ fails: raise `minimum_version` first |
 
 So every code change on `main` becomes the next **patch** release automatically. For a new
-**minor** or **major** version, raise `__version__` (for example to `0.2.0`) in your change.
+**minor** or **major** version, raise `minimum_version` (for example to `0.2.0`) in your change.
 
-CI writes the chosen number into `vaani/__init__.py` only inside the build, so the wheel
-reports it (`vaani --version`). That change is not committed: in the repository,
-`__version__` stays the base of the current series, and the tags hold the released numbers.
+The number itself is not in any file: the tags hold it, and
+[setuptools-scm](https://setuptools-scm.readthedocs.io/) puts it into the package when that is
+built. `vaani --version` prints:
+
+| Installed from | Example |
+|---|---|
+| A released package, or the source on a release tag | `Vaani 0.1.4` |
+| The source some commits after a release | `Vaani 0.1.4+g1a2b3c4d5` (the last release and the commit) |
+| The source with uncommitted changes | `Vaani 0.1.4+g1a2b3c4d5.d20270115` (also the date) |
+| A copy of the source without git and tags | `Vaani 0+unknown` |
 
 Try it locally:
 
@@ -69,7 +97,7 @@ Publishing uses PyPI **Trusted Publishing**, so no API token is stored in GitHub
    project `vaani-stt`, owner `RudraLabs-dev`, repository `vaani-stt`, workflow
    `release.yml`, environment `pypi`.
 2. In the GitHub repository: **Settings → Environments → New environment** named `pypi`.
-   Optionally add required reviewers, so each upload waits for approval.
+   It needs no reviewers: this job runs only after the release was approved.
 3. **Settings → Secrets and variables → Actions → Variables → New repository variable**:
    `PYPI_PUBLISH` = `true`.
 
@@ -80,6 +108,8 @@ even if it is deleted later.
 ### When a release fails
 
 - **Tests or build failed:** nothing was released. Fix the problem and push again.
+- **"Check that releases need approval" failed:** set up the environment `release` (above),
+  then re-run the failed jobs.
 - **The GitHub release failed:** re-run the failed jobs from the run's page.
 - **PyPI failed after the GitHub release:** re-run only the failed *Publish to PyPI* job.
   Do not push a new commit just to retry: that would create the next version instead.
@@ -120,6 +150,6 @@ to put the `wiki/` version back.
   need checking before you add them.
 - **Permissions.** Both workflows use the built-in `GITHUB_TOKEN`. The release job gets
   `contents: write` to create tags and releases, and the wiki job gets it to push to the wiki.
-  The PyPI job gets only `id-token: write`.
+  The approval check gets only `actions: read`, and the PyPI job only `id-token: write`.
 - **Linting** is not part of CI yet. `ruff check` reports findings on the current code with
   its default rules, which should be fixed before it becomes a required step.

@@ -34,6 +34,7 @@ and a second start only opens the Settings window of the first.
 | `tests/test_languages.py` | Spoken languages, blocked scripts, old settings files | Nothing (one test needs `faster-whisper`) |
 | `tests/test_tuning.py` | Automatic choice of the model and threads, downloads that fail | Nothing |
 | `tests/test_scripts.py` | The installer's check, and the uninstaller, in an empty home directory | Bash |
+| `tests/test_version.py` | `vaani --version`, and the numbers of releases and source installs | Git and `setuptools-scm` |
 | `tests/test_ui.py` | Voice bar and Settings window, drawn into memory | The libraries Qt needs |
 | `tests/test_grammar.py`, `tests/test_voice_gate.py` | Choice of the grammar engine; “only my voice” decisions | Nothing |
 | `tests/test_engine.py` | End-to-end engine on recorded audio: dictation, only-my-voice, microphone failure, watchdogs | Models from `vaani download --all` and Whisper `base` |
@@ -129,9 +130,8 @@ Add a `ModelSpec` with its URL, size and SHA-256 to `MODELS` in `vaani/models.py
 ## Contributing
 
 1. Create a branch and make your change, with tests.
-2. Open a pull request. CI runs the tests on Python 3.10, 3.12 and 3.14 and builds the
-   package.
-3. After it is merged into `main`, CI releases a new version automatically:
+2. Open a pull request. CI builds the package and tests it on Python 3.10, 3.12 and 3.14.
+3. After it is merged into `main`, CI prepares a new version and releases it once it is approved:
    see [CI and Releases](CI-and-Releases).
 
 The repository uses **SHA-256** object IDs. Use a recent Git (2.29 is the oldest that can

@@ -137,9 +137,9 @@ Add a `THIRD_PARTY_NOTICES` file generated from the final dependency set.
 1. SemVer: `0.x` until the 1.0 checklist is done. Keep a `CHANGELOG.md` (Keep a Changelog format).
 2. Settings keep working across upgrades (unknown keys are ignored and missing keys get defaults).
    Bump `Settings.version` and add a migration whenever a setting's meaning changes.
-3. **Done:** every code change merged into `main` is released automatically. CI tests and
-   builds it, picks the next version from the `vX.Y.Z` tags (the next patch; raise
-   `__version__` in `vaani/__init__.py` to start a new minor or major series), tags the commit,
+3. **Done:** every code change merged into `main` is released after approval. CI builds and
+   tests it, picks the next version from the `vX.Y.Z` tags (the next patch; raise
+   `minimum_version` in `pyproject.toml` to start a new minor or major series), waits for approval, tags the commit,
    creates a GitHub Release with generated notes, and publishes to PyPI once that is switched
    on. Still to do: open the Flathub PR from CI.
 4. Run a beta channel (Flathub beta, PyPI pre-releases) for two weeks before each minor release.
