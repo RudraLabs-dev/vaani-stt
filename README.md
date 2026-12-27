@@ -40,37 +40,44 @@ x86-64; ARM64 should work but is untested.
 ```bash
 sudo apt install pipx && pipx ensurepath    # once; then open a new terminal
 pipx install "vaani-stt[all]"
-vaani install                               # app launcher and keyboard shortcut; add --autostart to start at login
+vaani install                               # system packages, app launcher and keyboard shortcut; add --autostart to start at login
 vaani download                              # offline models, chosen for this computer
 ```
 
 The package on [PyPI](https://pypi.org/project/vaani-stt/) is called `vaani-stt`; the command is `vaani`.
-To upgrade, run `pipx upgrade vaani-stt`. pipx does not check the system libraries as the
-installer below does: if Vaani does not start, see
-[Installation](https://github.com/RudraLabs-dev/vaani-stt/wiki/Installation#recommended-system-packages).
+To upgrade, run `pipx upgrade vaani-stt`.
+
+**System packages come first.** pip and pipx install only Python packages, but Vaani also needs
+packages of the system, and a new Ubuntu does not have all of them. On Ubuntu and Debian
+`vaani install` adds the missing ones; sudo then asks for your password. Do not skip it, or add them yourself:
+
+```bash
+sudo apt install libegl1 libgl1 libxkbcommon0 libx11-6 libfontconfig1 libfreetype6 libdbus-1-3 \
+    libglib2.0-0 libwayland-client0 libwayland-cursor0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+    libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-util1 libxcb-xkb1 \
+    libxkbcommon-x11-0 libx11-xcb1 pulseaudio-utils libportaudio2 wl-clipboard xdotool
+```
+
+On other distributions Vaani only prints what is missing: install it with your package manager.
+What each package is for: [Installation](https://github.com/RudraLabs-dev/vaani-stt/wiki/Installation#system-packages).
 
 ### From source
 
 ```bash
+sudo apt install git            # once
 git clone https://github.com/RudraLabs-dev/vaani-stt.git && cd vaani-stt
-./scripts/install.sh            # user install, no sudo; add --autostart to start at login
+./scripts/install.sh            # run it without sudo; add --autostart to start at login
 ```
 
 The installer:
-- checks that this system can run Vaani; if something is missing, it lists it and stops
-  without installing anything;
+- checks that this system can run Vaani, and stops without installing anything if it cannot;
+- adds the system packages that are missing (Ubuntu and Debian; sudo asks for your password);
 - creates a private Python environment in `~/.local/share/vaani/venv`;
 - adds the `vaani` command, an app launcher (pinned to the dock, taskbar or panel), and a
   keyboard shortcut (set automatically on GNOME and Budgie; on other desktops it prints the steps, see
   [Keyboard shortcut on other desktops](#keyboard-shortcut-on-other-desktops));
 - downloads the small offline models, checks how fast this computer is, and chooses the best
   speech model it can run well. Nothing needs to be set up before the first use.
-
-Recommended extras (one-time, needs sudo, from the source folder):
-
-```bash
-./scripts/install-system-deps.sh   # XWayland libraries, wl-clipboard, libportaudio2, xdotool, pulseaudio-utils
-```
 
 Check everything with `vaani doctor`.
 
@@ -169,9 +176,9 @@ to offline for a while without interrupting you.
   server (PipeWire or PulseAudio), the recorder Vaani uses, the level, and whether the input is muted.
   If the mic stops while you dictate, Vaani now tells you and turns dictation off.
 - **Hindi / emoji / accents come out wrong:** these are pasted via the clipboard.
-  Install `wl-clipboard` (`install-system-deps.sh` does). In
+  They need `wl-clipboard` (`vaani install` adds it). In
   terminals, set Settings → Typing → Paste shortcut to Ctrl+Shift+V.
-- **The voice bar doesn’t float / takes focus:** on Wayland it needs the XWayland libraries (see `install-system-deps.sh`).
+- **The voice bar doesn’t float / takes focus:** on Wayland it needs the XWayland libraries (`vaani install` adds them).
   Without it Vaani shows only the tray icon while you dictate (you can still open the bar from the tray).
 - **Other people get typed:** register your voice and turn on *Ignore phrases spoken by other people*;
   raise the threshold if needed, or use *Test* to see your match score.

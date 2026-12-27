@@ -13,14 +13,6 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 pytestmark = pytest.mark.skipif(not shutil.which("bash") or os.name != "posix", reason="needs bash")
 
-QT = ("libEGL.so.1 libGL.so.1 libxkbcommon.so.0 libX11.so.6 libfontconfig.so.1 libfreetype.so.6 libdbus-1.so.3 "
-      "libglib-2.0.so.0").split()
-WAYLAND = "libwayland-client.so.0 libwayland-cursor.so.0".split()
-XCB = ("libxcb-cursor.so.0 libxcb-icccm.so.4 libxcb-image.so.0 libxcb-keysyms.so.1 libxcb-randr.so.0 "
-       "libxcb-render-util.so.0 libxcb-shape.so.0 libxcb-util.so.1 libxcb-xkb.so.1 libxkbcommon-x11.so.0 "
-       "libX11-xcb.so.1").split()
-
-
 @pytest.fixture
 def run(tmp_path):
     """Runs a script. tools: {program: shell code} goes before the real programs of this system."""
@@ -40,18 +32,19 @@ def run(tmp_path):
     return script
 
 
-def system(libs=(*QT, *WAYLAND, *XCB), machine="x86_64", python="exit 0", free=5000):
-    """A computer as the check sees it; by default one on which nothing is missing."""
-    listing = "\n".join(f"\t{lib} (libc6,x86-64) => /lib/{lib}" for lib in libs)
-    return {
+def system(machine="x86_64", python="exit 0", free=5000, packages=0, apt=True):
+    """A computer as the installer sees it; by default one on which nothing is missing.
+    packages: the exit code of vaani.osdeps, which has its own tests."""
+    tools = {
         "uname": f'[ "$1" = -m ] && echo {machine} || echo Linux',
-        "ldconfig": f"cat <<'EOF'\n{listing}\nEOF",
-        "python3": f'[ "$1" = -V ] && echo "Python 3.12.3" && exit 0\n{python}',
-        "pw-record": "exit 0",
+        "python3": f"""[ "$1" = -V ] && echo "Python 3.12.3" && exit 0
+case "$*" in *vaani.osdeps*) echo "osdeps:$*"; exit {packages};; esac
+{python}""",
         "dpkg": "exit 1",  # "is this Ubuntu older than 22.04?" no
         "df": f"echo header; echo '/dev/sda1 1 1 {free} 1% /'",
-        "apt-get": "exit 1",
+        "sudo": 'echo "sudo:$*"; exit 1',  # the password was wrong
     }
+    return {**tools, "apt-get": "exit 1"} if apt else tools
 
 
 @pytest.fixture
@@ -64,38 +57,42 @@ def check(run):
     return run_check
 
 
-@pytest.mark.parametrize("session", [
-    {"XDG_SESSION_TYPE": "x11"}, {"XDG_SESSION_TYPE": "wayland"}, {}, {"XDG_SESSION_TYPE": "tty", "DISPLAY": ":0"}])
-def test_check_passes_when_nothing_is_missing(check, session):
-    done = check(system(), **session)
+def test_check_passes_when_nothing_is_missing(check):
+    done = check(system())
     assert done.returncode == 0, done.stderr + done.stdout
     assert "This system can run Vaani." in done.stdout and "✘" not in done.stdout
-
-
-@pytest.mark.parametrize("session, needed", [
-    ({"XDG_SESSION_TYPE": "x11", "DISPLAY": ":0"}, True),
-    ({"XDG_SESSION_TYPE": "tty", "DISPLAY": ":0"}, True),  # a desktop started with `startx`
-    ({"DISPLAY": ":0"}, True),
-    ({"XDG_SESSION_TYPE": "wayland", "WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}, False),
-    ({"XDG_SESSION_TYPE": "tty"}, False),  # SSH: which desktop will be used is not known
-    ({"XDG_SESSION_TYPE": "tty", "DISPLAY": "localhost:10.0"}, False),  # SSH with X forwarding
-])
-def test_x11_needs_its_libraries_only_on_x11(check, session, needed):
-    done = check(system(libs=(*QT, *WAYLAND, *XCB[1:])), **session)
-    assert (done.returncode != 0) == needed
-    assert ("sudo apt update && sudo apt install -y libxcb-cursor0\n" in done.stderr) == needed
 
 
 @pytest.mark.parametrize("changed, reason", [
     ({"machine": "i686"}, "64-bit"),
     ({"free": 900}, "1.5 GB"),
     ({"python": "exit 1"}, "Python 3.10 or newer"),
-    ({"libs": (*WAYLAND, *XCB)}, "libegl1"),
 ])
 def test_check_says_why_it_stops(check, changed, reason):
-    done = check(system(**changed), XDG_SESSION_TYPE="wayland")
+    done = check(system(**changed))
     assert done.returncode == 1 and reason in done.stdout + done.stderr
     assert "Nothing was installed" in done.stderr
+
+
+def test_check_only_looks_at_the_system_packages(check):
+    done = check(system(packages=1))
+    assert done.returncode == 1 and "This system can run Vaani" not in done.stdout
+    assert "osdeps:" in done.stdout and "--install" not in done.stdout and "sudo:" not in done.stdout
+
+
+@pytest.mark.skipif(os.name == "posix" and os.geteuid() == 0, reason="root needs no sudo")
+def test_install_adds_python_with_sudo(run):
+    done = run("install.sh", tools=system(python='case "$*" in *"import venv"*) exit 1;; esac'))
+    assert "sudo:sh -c apt-get update; " in done.stdout and "install -y python3-venv" in done.stdout
+    assert done.returncode == 1 and "sudo apt install -y python3-venv" in done.stderr  # the password was wrong
+    assert not list(run.home.iterdir())
+
+
+@pytest.mark.skipif(shutil.which("apt-get", path="/usr/bin:/bin") is not None, reason="this system has apt")
+def test_install_stops_where_it_cannot_add_the_packages(run):
+    done = run("install.sh", tools=system(packages=1, apt=False))
+    assert done.returncode == 1 and "Nothing was installed" in done.stderr
+    assert not list(run.home.iterdir())
 
 
 def test_install_refuses_an_unknown_option(run):

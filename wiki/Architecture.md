@@ -120,6 +120,7 @@ and restore the previous clipboard afterwards.
 | `vaani/ipc.py` | A line-based Unix socket (`$XDG_RUNTIME_DIR/vaani.sock`). It keeps one instance running, and carries `toggle`, `start`, `stop`, `status`, `settings`, `reload`, `quit` and `ping` |
 | `vaani/ui/` | Tray, voice bar, Settings window, voice registration dialog (PySide6) |
 | `vaani/desktop.py` | Keyboard shortcut through `gsettings` (GNOME and Budgie), launcher, autostart, notifications |
+| `vaani/osdeps.py` | The only list of the system packages Vaani needs; finds and installs the missing ones for `vaani install` and `install.sh` |
 | `vaani/dock.py` | Pins Vaani to the dock, taskbar or panel: one small backend for each desktop, chosen by `XDG_CURRENT_DESKTOP` |
 | `vaani/config.py` | Typed settings (dataclasses), JSON load/save with merging and owner-only permissions |
 | `vaani/languages.py` | The scripts of the languages the user speaks; keeps letters of other scripts out of the text |

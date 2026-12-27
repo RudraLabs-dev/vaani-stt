@@ -26,7 +26,7 @@ vaani [--debug] [--version] <command> [options]
 | `vaani download [--all] [--whisper SIZE…]` | Downloads models for offline use |
 | `vaani shortcut [--binding KEYS] [--remove] [--force]` | Sets up the keyboard shortcut (GNOME and Budgie; elsewhere it prints the steps) |
 | `vaani dock [--remove]` | Pins Vaani to the dock, taskbar or panel, or unpins it. See [Desktop Support](Desktop-Support#dock-taskbar-or-panel) |
-| `vaani install [--autostart]` | Adds the launcher, icon, dock icon and shortcut for this user; `--autostart` also starts Vaani at login |
+| `vaani install [--autostart] [--no-system-packages]` | Adds the missing [system packages](Installation#system-packages) (Ubuntu and Debian; sudo asks for your password), and the launcher, icon, dock icon and shortcut for this user. `--autostart` also starts Vaani at login; `--no-system-packages` leaves the system packages alone |
 | `vaani doctor [--mic]` | Checks the microphone, typing methods, models and keys; `--mic` also records a 3-second test |
 
 `toggle`, `start` and `settings` start Vaani first if it is not running, so the shortcut

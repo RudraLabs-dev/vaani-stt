@@ -92,7 +92,7 @@ jobs:
 
       - name: Shell scripts (shellcheck)
         if: ${{ !cancelled() }}
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh .github/scripts/*.sh
 
   test:
     # Only a release shows its version here, so that nobody takes a pull request for one.
@@ -145,10 +145,31 @@ jobs:
           VAANI_RELEASE_VERSION: ${{ needs.build.outputs.version }}
         run: pytest -q
 
+  fresh-install:
+    name: Install on a new Ubuntu ${{ matrix.ubuntu }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04", "26.04"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Install as a user does, and start the app
+        run: >
+          docker run --rm -v "$PWD:/src:ro" ubuntu:${{ matrix.ubuntu }}
+          /src/.github/scripts/fresh_install.sh /src/dist
+
   tests-passed:
     # The ruleset of main requires this check by its name, so never put a version in it.
     name: All tests passed
-    needs: [build, code-checks, test]
+    needs: [build, code-checks, test, fresh-install]
     if: always() # a skipped check would count as passed
     runs-on: ubuntu-latest
     steps:
@@ -157,6 +178,8 @@ jobs:
           BUILD: ${{ needs.build.result }}
           CHECKS: ${{ needs.code-checks.result }}
           TEST: ${{ needs.test.result }}
+          FRESH: ${{ needs.fresh-install.result }}
         run: |
-          echo "Build: $BUILD, code checks: $CHECKS, tests: $TEST"
-          [[ "$BUILD" == success && "$CHECKS" == success && "$TEST" == success ]]
+          echo "Build: $BUILD, code checks: $CHECKS, tests: $TEST, install on a new Ubuntu: $FRESH"
+          [[ "$BUILD" == success && "$CHECKS" == success && "$TEST" == success \
+             && "$FRESH" == success ]]

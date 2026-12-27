@@ -102,8 +102,8 @@ Some apps (remote desktops, some Electron apps, games) lose keys that arrive too
   default. On GNOME without that extension there is no tray, and Vaani keeps the voice bar
   visible instead.
 - On Wayland, the voice bar can float above other windows without taking focus only
-  through XWayland, which needs `libxcb-cursor0` and the related libraries from
-  `install-system-deps.sh`. Without them, Vaani shows only the tray
+  through XWayland, which needs `libxcb-cursor0` and the related libraries, which
+  `vaani install` adds. Without them, Vaani shows only the tray
   icon while you dictate. You can still open the bar from the tray.
 
 ## Tested systems
