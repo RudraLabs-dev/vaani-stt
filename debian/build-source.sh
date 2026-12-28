@@ -34,9 +34,11 @@ mkdir -p "$ORIG/$NAME-$VERSION"
 git archive "$COMMIT" | tar -x -C "$ORIG/$NAME-$VERSION" --exclude=debian --exclude=.git_archival.txt
 pack "$ORIG/${NAME}_$VERSION.orig.tar.xz" "$ORIG" "$NAME-$VERSION"
 
-git clone -q --depth 1 -c advice.detachedHead=false -b "v$CT2_VERSION" \
+# Without its automatic maintenance: that goes on in the background, and writes to .git while it is removed.
+git -c maintenance.auto=false clone -q --depth 1 -c advice.detachedHead=false -b "v$CT2_VERSION" \
     https://github.com/OpenNMT/CTranslate2 "$ORIG/ctranslate2"
-git -C "$ORIG/ctranslate2" submodule update -q --init --depth 1 third_party/spdlog third_party/cpu_features
+git -c maintenance.auto=false -C "$ORIG/ctranslate2" submodule update -q --init --depth 1 \
+    third_party/spdlog third_party/cpu_features
 find "$ORIG/ctranslate2" -name .git -prune -exec rm -rf {} +
 pack "$ORIG/${NAME}_$VERSION.orig-ctranslate2.tar.xz" "$ORIG" ctranslate2
 
