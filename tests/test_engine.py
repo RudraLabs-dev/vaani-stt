@@ -4,6 +4,7 @@ They need the downloaded models (`vaani download --all` + the 'base' Whisper
 model) and are skipped otherwise.
 """
 
+import re
 import threading
 import time
 
@@ -111,8 +112,9 @@ def test_dictation_types_recognised_text(engine_factory):
     feed(eng, audio.read_wav(WAVS / "en-combined.wav"))
     assert events.event.wait(60), "nothing was typed"
     typed = eng._typer.out
-    # Whisper `base` hears other words of this recording differently with every math library.
-    assert "appearance" in typed.lower() and typed[0].isupper()
+    # The recording is unclear: which words Whisper `base` gets right depends on the processor.
+    said = {"voice", "believing", "captain", "opinion", "appearance", "dairy"}
+    assert len(said & set(re.findall(r"[a-z]+", typed.lower()))) >= 3 and typed[0].isupper(), typed
     eng.stop_listening()
     assert eng.state == State.OFF
 
