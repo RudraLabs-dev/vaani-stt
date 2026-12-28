@@ -1,0 +1,7 @@
+libportaudio2
+python3-cffi-backend
+python3-filelock
+python3-fsspec
+python3-packaging
+python3-requests
+python3-typing-extensions

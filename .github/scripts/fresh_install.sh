@@ -50,7 +50,8 @@ install_ubuntu_package() {
     as_user vaani doctor >/tmp/doctor
     grep "System packages: ✔" /tmp/doctor || { cat /tmp/doctor; fail "the package misses a dependency"; }
 
-    qt="$(echo /usr/lib/*/qt6)"
+    # Ubuntu before 26.04 has no PySide6, so there the package brings it.
+    qt="$(ls -d /usr/lib/vaani/lib/python3*/site-packages/PySide6/Qt 2>/dev/null || echo /usr/lib/*/qt6)"
 }
 
 if compgen -G "$DIST/*.deb" >/dev/null; then kind=ubuntu_package; else kind=wheel; fi

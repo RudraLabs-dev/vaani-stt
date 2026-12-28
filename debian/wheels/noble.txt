@@ -1,0 +1,10 @@
+# For Ubuntu 24.04 (Python 3.12)
+faster-whisper==1.2.1 --hash=sha256:79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7
+# The last series that works with the python3-requests of Ubuntu. Later ones need newer packages.
+huggingface-hub==0.36.2 --hash=sha256:48f0c8eac16145dfce371e9d2d7772854a4f591bcb56c9cf548accf531d54270
+PySide6-Essentials==6.12.1 --hash=sha256:a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2
+shiboken6==6.12.1 --hash=sha256:d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03
+sherpa-onnx==2.0.4 --hash=sha256:7b36dccf08068325026bd5424213c531620a2439b0e3486d8846e21a024d7210
+sherpa-onnx-core==2.0.4 --hash=sha256:085a997fd0d12f1b0dcc98c72dfeed8127be31d88399fb28122c524cb4585698
+sounddevice==0.5.6 --hash=sha256:de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0
+tokenizers==0.23.3 --hash=sha256:376851d22bcf9d650a5c3090bb83e6cf9e895fbf0595369fa4cd43c1f69b5f87

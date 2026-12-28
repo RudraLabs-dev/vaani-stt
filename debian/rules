@@ -6,34 +6,59 @@ include /usr/share/dpkg/buildopts.mk
 
 export PYTHONDONTWRITEBYTECODE = 1
 export SETUPTOOLS_SCM_PRETEND_VERSION = $(DEB_VERSION_UPSTREAM)
+# The package has no debug symbols, and they make the build slow and very large.
+export DEB_CFLAGS_MAINT_STRIP = -g
+export DEB_CXXFLAGS_MAINT_STRIP = -g
 
+SERIES := $(DEB_DISTRIBUTION)
+JOBS := $(or $(DEB_BUILD_OPTION_PARALLEL),1)
 PYTHON := $(shell python3 -c 'import sys; print("python%d.%d" % sys.version_info[:2])')
 NEXT_PYTHON := $(shell python3 -c 'import sys; print("3.%d" % (sys.version_info[1] + 1))')
 ENV := $(CURDIR)/debian/vaani-stt/usr/lib/vaani
 SITE := $(ENV)/lib/$(PYTHON)/site-packages
-WHEELS := $(CURDIR)/wheels-$(DEB_DISTRIBUTION)
-PIP := python3 -m pip install --no-index --no-deps --no-compile --no-warn-script-location \
-	--disable-pip-version-check --root-user-action=ignore --break-system-packages --target $(SITE)
+WHEELS := $(CURDIR)/wheels-$(SERIES)
 CT2 := $(CURDIR)/debian/ct2
+
+# These two are not options, because the pip of Ubuntu 22.04 does not know them.
+export PIP_BREAK_SYSTEM_PACKAGES = 1
+export PIP_ROOT_USER_ACTION = ignore
+PIP := python3 -m pip install --no-index --no-deps --no-compile --no-warn-script-location \
+	--disable-pip-version-check --target
+
+# Ubuntu before 26.04 has no PySide6 and too old Python build tools. The oneDNN of 22.04 is too
+# old as well. Their source packages bring what is missing.
+PYSIDE := $(wildcard $(WHEELS)/pyside6_*.whl)
+BUILD_TOOLS := $(wildcard $(WHEELS)/build-tools/*.whl)
+ONEDNN := $(wildcard onednn)
+export PYTHONPATH = $(CT2)/build-tools
 
 %:
 	dh $@ --buildsystem=none
 
 override_dh_auto_configure:
+	$(if $(BUILD_TOOLS),$(PIP) $(CT2)/build-tools $(BUILD_TOOLS))
+	$(if $(ONEDNN),CFLAGS="$(filter-out -flto% -ffat-lto-objects,$(CFLAGS))" CXXFLAGS="$(filter-out -flto% -ffat-lto-objects,$(CXXFLAGS))" \
+		cmake -S onednn -B $(CT2)/onednn -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$(CT2)/root \
+		-DCMAKE_INSTALL_LIBDIR=lib -DONEDNN_LIBRARY_TYPE=STATIC -DONEDNN_BUILD_EXAMPLES=OFF -DONEDNN_BUILD_TESTS=OFF \
+		-DONEDNN_BUILD_GRAPH=OFF -DONEDNN_ENABLE_WORKLOAD=INFERENCE "-DONEDNN_ENABLE_PRIMITIVE=CONVOLUTION;REORDER")
+	$(if $(ONEDNN),cmake --build $(CT2)/onednn --parallel $(JOBS))
+	$(if $(ONEDNN),cmake --install $(CT2)/onednn)
 	cmake -S ctranslate2 -B $(CT2)/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$(CT2)/root \
 		-DCMAKE_INSTALL_LIBDIR=lib -DBUILD_CLI=OFF -DWITH_MKL=OFF -DWITH_DNNL=ON -DWITH_OPENBLAS=ON -DOPENMP_RUNTIME=COMP \
-		-DCMAKE_POLICY_VERSION_MINIMUM=3.5
+		-DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_PREFIX_PATH=$(CT2)/root
 
 override_dh_auto_build:
-	cmake --build $(CT2)/build --parallel $(or $(DEB_BUILD_OPTION_PARALLEL),1)
+	cmake --build $(CT2)/build --parallel $(JOBS)
 	cmake --install $(CT2)/build
 
 override_dh_auto_install:
-	$(PIP) $(WHEELS)/*.whl
-	CPATH=$(CT2)/root/include LIBRARY_PATH=$(CT2)/root/lib $(PIP) --no-build-isolation ./ctranslate2/python
+	$(PIP) $(SITE) $(filter-out $(PYSIDE),$(wildcard $(WHEELS)/*.whl))
+	$(if $(PYSIDE),$(PIP) $(CT2)/pyside $(PYSIDE))
+	$(if $(PYSIDE),python3 debian/copy_pyside.py $(CT2)/pyside/PySide6 $(SITE)/PySide6)
+	CPATH=$(CT2)/root/include LIBRARY_PATH=$(CT2)/root/lib $(PIP) $(SITE) --no-build-isolation ./ctranslate2/python
 	cp -L $(CT2)/root/lib/libctranslate2.so.4 $(SITE)/ctranslate2/
 	chrpath --replace '$$ORIGIN' $(SITE)/ctranslate2/_ext*.so
-	$(PIP) --no-build-isolation .
+	$(PIP) $(SITE) --no-build-isolation .
 	rm -rf $(SITE)/bin
 	python3 -m compileall -q --invalidation-mode unchecked-hash -s $(CURDIR)/debian/vaani-stt -p / $(SITE)
 	mkdir -p $(ENV)/bin
@@ -43,7 +68,8 @@ override_dh_auto_install:
 
 # The compiled Python modules work only with the Python they were built for.
 override_dh_gencontrol:
-	dh_gencontrol -- -V"python3:Depends=$(PYTHON), python3 (>= $(PYTHON:python%=%)~), python3 (<< $(NEXT_PYTHON)~)"
+	dh_gencontrol -- -V"series:Depends=$$(paste -sd, debian/depends/$(SERIES))" \
+		-V"python3:Depends=$(PYTHON), python3 (>= $(PYTHON:python%=%)~), python3 (<< $(NEXT_PYTHON)~)"
 
 # The ready-made libraries stay as their projects published them.
 override_dh_strip:
@@ -51,8 +77,11 @@ override_dh_strip:
 
 override_dh_dwz:
 
+# Qt uses a plugin for a desktop's theme only where the libraries of that desktop are.
 override_dh_shlibdeps:
-	dh_shlibdeps -l$(SITE)/ctranslate2:$(SITE)/sherpa_onnx/lib:$(SITE)/sherpa_onnx.libs -- --ignore-missing-info
+	dh_shlibdeps -Xplatformthemes \
+		-l$(SITE)/ctranslate2:$(SITE)/sherpa_onnx/lib:$(SITE)/sherpa_onnx.libs:$(SITE)/shiboken6:$(SITE)/PySide6:$(SITE)/PySide6/Qt/lib \
+		-- --ignore-missing-info
 
 override_dh_makeshlibs:
 

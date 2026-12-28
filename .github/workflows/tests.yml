@@ -166,27 +166,58 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" ubuntu:${{ matrix.ubuntu }}
           /src/.github/scripts/fresh_install.sh /src/dist
 
-  ubuntu-package:
-    name: Ubuntu package
+  ubuntu-sources:
+    # All of them in one job: Launchpad wants the parts that they share to be exactly the same files.
+    name: Ubuntu source packages
     needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends debhelper dpkg-dev
+
+      - name: Build them
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: debian/build-source.sh "$VERSION" ubuntu
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ubuntu-sources
+          path: ubuntu/
+          if-no-files-found: error
+
+  ubuntu-package:
+    name: Package for Ubuntu ${{ matrix.ubuntu }}
+    needs: ubuntu-sources
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04", "26.04"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ubuntu-sources
+          path: ubuntu
 
       - name: Restore the compiler cache
         # Most of the time goes into compiling CTranslate2, which rarely changes.
         uses: actions/cache@v6
         with:
           path: ccache
-          key: ccache-ubuntu-package-${{ hashFiles('debian/**') }}
-          restore-keys: ccache-ubuntu-package-
+          key: ccache-ubuntu-${{ matrix.ubuntu }}-${{ hashFiles('debian/**') }}
+          restore-keys: ccache-ubuntu-${{ matrix.ubuntu }}-
 
       - name: Build it as Launchpad does
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
         run: >
           docker run --rm --cap-add SYS_ADMIN -v "$PWD:/src:ro" -v "$PWD/ubuntu:/out" -v "$PWD/ccache:/ccache"
-          ubuntu:26.04 /src/.github/scripts/build_ubuntu_package.sh "$VERSION" /out
+          ubuntu:${{ matrix.ubuntu }} /src/.github/scripts/build_ubuntu_package.sh /out
 
       - name: Restore models
         # Those that the test jobs keep. Without them, the tests that need them are skipped.
@@ -199,13 +230,7 @@ jobs:
         run: |
           mkdir -p ~/.local/share/vaani/models
           docker run --rm -v "$PWD:/src:ro" -v ~/.local/share/vaani/models:/models:ro \
-            ubuntu:26.04 /src/.github/scripts/fresh_install.sh /src/ubuntu/package
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ubuntu-package
-          path: ubuntu/
-          if-no-files-found: error
+            ubuntu:${{ matrix.ubuntu }} /src/.github/scripts/fresh_install.sh "/src/$(echo ubuntu/package-*)"
 
   tests-passed:
     # The ruleset of main requires this check by its name, so never put a version in it.

@@ -50,9 +50,9 @@ Flatpak fits this app well because everything it needs already goes through port
 - Work items: manifest, AppStream metainfo with screenshots, OARS rating, 64/128/256 px icons, and submission to Flathub review.
 
 ### Phase 3: `.deb` for Ubuntu/Debian users who prefer apt
-- Done for Ubuntu 26.04: `ppa:rudralabs/stable`. The package uses the Python packages of Ubuntu, and
-  brings only the four that Ubuntu lacks, in `/usr/lib/vaani` (`debian/README.source`).
-- Older Ubuntu versions lack more of them, so there pipx stays the way to install Vaani.
+- Done for Ubuntu 22.04, 24.04 and 26.04: `ppa:rudralabs/stable`. The package uses the Python packages
+  of Ubuntu, and brings only those that Ubuntu lacks, in `/usr/lib/vaani` (`debian/README.source`):
+  four on 26.04, and also PySide6, huggingface-hub and sounddevice on the older two.
 
 ### Optional later
 - Snap (strict confinement needs the audio-record and remote-desktop interfaces; review effort is higher).

@@ -35,7 +35,7 @@ x86-64; ARM64 should work but is untested.
 
 ## Install
 
-### On Ubuntu 26.04, with apt
+### On Ubuntu 22.04, 24.04 and 26.04, with apt
 
 ```bash
 sudo add-apt-repository ppa:rudralabs/stable    # once
