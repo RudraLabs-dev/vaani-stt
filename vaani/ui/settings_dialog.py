@@ -172,8 +172,9 @@ class SettingsDialog(QDialog):
         spoken = self._language_checks()
         language.currentIndexChanged.connect(lambda: spoken.setEnabled(language.currentData() == "auto"))
         form.addRow("I speak", spoken)
-        form.addRow("", _note("Auto-detect chooses only between the languages you tick. Fewer languages mean "
-                              "fewer mistakes. Letters of other languages are never typed."))
+        form.addRow("", _note("If you speak more than one language, choose Auto-detect above and tick each of "
+                              "them here. Fewer languages mean fewer mistakes. Letters of other languages "
+                              "are never typed."))
 
         self.hotkey = self._line("general", "hotkey", "<Control><Super>h")
         apply_btn = QPushButton("Apply shortcut")

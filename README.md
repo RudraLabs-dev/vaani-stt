@@ -193,7 +193,8 @@ to offline for a while without interrupting you.
   Without it Vaani shows only the tray icon while you dictate (you can still open the bar from the tray).
 - **Other people get typed:** register your voice and turn on *Ignore phrases spoken by other people*;
   raise the threshold if needed, or use *Test* to see your match score.
-- **Text in the wrong language:** in Settings → General, tick only the languages you speak.
+- **Text in the wrong language:** Vaani starts with English. In Settings → General, choose your
+  language, or choose *Auto-detect* and tick only the languages you speak.
 - **Too slow:** pick a smaller model (“base” or “tiny”), or use hybrid mode with Groq.
 - **Typing on other desktops:** KDE/wlroots work with `wtype`; any desktop works with
   [`ydotool`](https://github.com/ReimuNotMoe/ydotool) once `ydotoold` is running.

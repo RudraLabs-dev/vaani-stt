@@ -26,8 +26,8 @@ To go back to all defaults, quit Vaani and delete the file.
 | Setting | Key | Default | Notes |
 |---|---|---|---|
 | Mode | `general.mode` | `hybrid` | `hybrid`, `offline` or `online`. See [Getting Started](Getting-Started#choose-a-mode) |
-| Language | `general.language` | `auto` | `auto`, `en`, `hi`, `bn`, `mr`, `ta`, `te`, `gu`, `pa`, `ur`, `es`, `fr`, `de` |
-| I speak | `general.languages` | `["en", "hi"]` and the desktop's language | *Auto-detect* chooses only between these, and letters of other languages are never typed |
+| Language | `general.language` | `en` | `auto` (Auto-detect), `en`, `hi`, `bn`, `mr`, `ta`, `te`, `gu`, `pa`, `ur`, `es`, `fr`, `de` |
+| I speak | `general.languages` | `["en"]` | Used by *Auto-detect*, which chooses only between these, and letters of other languages are never typed |
 | Keyboard shortcut | `general.hotkey` | `<Control><Super>h` | **Apply shortcut** sets it on GNOME and Budgie. Other desktops: [Desktop Support](Desktop-Support#keyboard-shortcut) |
 | Voice bar | `general.overlay` | `active` | `active` (while voice typing is on), `always` or `never` |
 | Stop after silence | `general.auto_stop_silence_sec` | `30` | Seconds without speech before dictation stops. `0` = never |

@@ -64,9 +64,9 @@ computer. Online services are used only after you set them up: see
 
 - **Speak in phrases, then pause.** Each pause ends a phrase. Very long phrases are cut
   at 20 seconds.
-- **Tick only the languages you speak** in Settings → General. *Auto-detect* chooses between
-  them, and fewer languages mean fewer mistakes. If you always speak one language, choose it
-  instead of *Auto-detect*. For Hinglish see the [FAQ](FAQ).
+- **Choose your language** in Settings → General. Vaani starts with English. If you speak more
+  than one language, choose *Auto-detect* and tick only those you speak: fewer languages mean
+  fewer mistakes. For Hinglish see the [FAQ](FAQ).
 - **Teach it your words.** Add names and jargon to **Settings → Speech → My vocabulary**.
   To always write a word a certain way, add it to **Settings → Grammar → My words**.
 - **Too slow?** Pick a smaller Whisper model (“base” or “tiny”), or use hybrid mode with Groq.

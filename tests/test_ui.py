@@ -51,14 +51,18 @@ def test_settings_window_gives_back_what_it_got(dialog):
 
 
 def test_languages_to_choose_from(dialog):
-    from PySide6.QtWidgets import QCheckBox
+    from PySide6.QtWidgets import QCheckBox, QComboBox
 
+    language = next(c for c in dialog.findChildren(QComboBox) if c.findData("hi") >= 0)
     boxes = {box.text(): box for box in dialog.findChildren(QCheckBox)}
     hindi, french = boxes[config.LANGUAGES["hi"]], boxes[config.LANGUAGES["fr"]]
-    assert hindi.isChecked() and hindi.isEnabled()
-    hindi.setChecked(False)
+    assert language.currentData() == "en"
+    assert boxes[config.LANGUAGES["en"]].isChecked() and not hindi.isChecked()
+    assert not hindi.isEnabled(), "only automatic detection uses the list"
+    language.setCurrentIndex(language.findData("auto"))
+    assert hindi.isEnabled()
     french.setChecked(True)
-    assert "fr" in dialog.collect().general.languages and "hi" not in dialog.collect().general.languages
+    assert dialog.collect().general.languages == ["en", "fr"]
     for name in config.LANGUAGES.values():
         if name in boxes:
             boxes[name].setChecked(False)

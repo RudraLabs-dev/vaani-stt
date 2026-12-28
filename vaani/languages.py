@@ -8,7 +8,6 @@ user speaks, and letters that none of these languages use are never typed.
 
 from __future__ import annotations
 
-import os
 import unicodedata
 from typing import Iterable, Mapping
 
@@ -30,16 +29,6 @@ _SCRIPTS: dict[str, _Ranges] = {
     "te": ((0x0C00, 0x0C7F), _DANDA),
     "ur": ((0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)),
 }
-
-
-def system_language() -> str:
-    """The two-letter language of the desktop ("en" when it is unknown)."""
-    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        value = os.environ.get(var, "")
-        if value:
-            code = value.split(".")[0].split("_")[0].lower()
-            return "en" if code in ("c", "posix") else code
-    return "en"
 
 
 def uses_latin(language: str) -> bool:
