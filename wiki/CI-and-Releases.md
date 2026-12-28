@@ -17,18 +17,18 @@ main* is a release.
 
 | Event | Paths | Result |
 |---|---|---|
-| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → **PyPI** |
+| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → **PyPI** and **Ubuntu PPA** |
 | Pull request | all | **Tests** only: build → test, no release |
 | Manual (Actions → Release → Run workflow) | | On `main`: a full release, with approval. On other branches: nothing |
 | Manual (Actions → Tests → Run workflow) | | Build → test only, on any branch |
 
-Changes to anything else (`README.md`, `docs/`, `wiki/`, `tests/` alone) do not create a
+Changes to anything else (`README.md`, `docs/`, `wiki/`, `tests/`, `debian/` alone) do not create a
 release. To push a code change without releasing, put `[skip ci]` in the message of the
 merge commit (not in a commit of the pull request, which could then not be merged).
 
 ### Jobs
 
-The first five are the Tests workflow, which a release runs first. The others are only in a release.
+The first six are the Tests workflow, which a release runs first. The others are only in a release.
 
 1. **Build**: chooses the version (below), builds the sdist and wheel with it, and checks them
    with `twine check`.
@@ -41,15 +41,23 @@ The first five are the Tests workflow, which a release runs first. The others ar
    installs the wheel with pipx in an empty container, runs `vaani install`, and starts the app on
    X11 and on Wayland. It fails if `vaani install` misses a system package that Vaani needs
    (the list is in `vaani/osdeps.py`), or does not say what to do when `sudo` is refused.
-5. **All tests passed**: succeeds only if the build and all these jobs did. This is the check
+5. **Ubuntu package**: builds the package for the PPA the way Launchpad does, in an empty
+   Ubuntu 26.04 container and without a network, and checks it with `lintian`. Then
+   `fresh_install.sh` installs it with apt in another empty container, starts the app, turns a
+   recording into text, runs the test suite with the Python packages of Ubuntu, and checks that
+   removing the package leaves nothing behind.
+6. **All tests passed**: succeeds only if the build and all these jobs did. This is the check
    that `main` requires (below).
-6. **Check that releases need approval**: stops the run if the environment `release` has no
+7. **Check that releases need approval**: stops the run if the environment `release` has no
    required reviewers (below).
-7. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
+8. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
    *Vaani X.Y.Z* with the wheel and sdist attached. Release notes are generated from the
    commits and pull requests since the previous release.
-8. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
+9. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
    GitHub release covers this too.
+10. **Send to the Ubuntu PPA**: waits for the same approval and for the GitHub release, then signs
+    the source package of job 5 and uploads it to Launchpad (setup below). If this fails, GitHub and PyPI
+    still have the release.
 
 Only one release runs at a time, so two quick pushes never get the same version. A run that
 waits for approval counts as running: the next push waits until you approve or reject it. If
@@ -132,6 +140,28 @@ This is how it was set up:
 A version number can be uploaded to PyPI only once,
 even if it is deleted later.
 
+### Ubuntu PPA
+
+[`ppa:rudralabs/stable`](https://launchpad.net/~rudralabs/+archive/ubuntu/stable) belongs to the
+Launchpad team *Rudra Labs*. Launchpad accepts only signed source packages, and builds the `.deb`
+from them itself. That takes a while after the upload: the state is on the page of the PPA under
+**View package details**, and Launchpad mails the owner of the key if it rejects a package.
+
+| File | Does |
+|---|---|
+| `debian/` | Describes the package. `debian/README.source` says what is in it and why |
+| `debian/wheels/<series>.txt` | The ready-made Python packages for one Ubuntu series, with checksums. Each file here gives one source package |
+| `.github/scripts/build_ubuntu_package.sh` | Builds the source packages, and the package from them |
+| `.github/scripts/upload_to_ppa.sh` | Signs the source packages and uploads them. Skips a version that the PPA already has |
+
+The environment `release` holds two secrets: `PPA_GPG_PRIVATE_KEY`, a signing key made only for
+this, and `PPA_GPG_PASSPHRASE`, its password. Only the upload step of an approved release sees
+them. To replace the key, add the new one on Launchpad, change both secrets, and then remove the
+old one on Launchpad.
+
+If only the packaging was wrong, the same version of Vaani can be uploaded again by hand with a
+higher package number: `debian/build-source.sh 0.1.8 dist/deb 2` makes `0.1.8-0ppa2`.
+
 ### When a release fails
 
 - **Tests or build failed:** nothing was released. Fix the problem and push again.
@@ -140,6 +170,9 @@ even if it is deleted later.
 - **The GitHub release failed:** re-run the failed jobs from the run's page.
 - **PyPI failed after the GitHub release:** re-run only the failed *Publish to PyPI* job.
   Do not push a new commit just to retry: that would create the next version instead.
+- **The PPA upload failed:** re-run only that job. It asks for approval again.
+- **Launchpad rejected the package or could not build it:** the mail or the build log on the page
+  of the PPA says why. Fix `debian/`, and upload a higher package number (above).
 
 ## Wiki workflow
 
@@ -177,6 +210,7 @@ to put the `wiki/` version back.
   need checking before you add them.
 - **Permissions.** Both workflows use the built-in `GITHUB_TOKEN`. The release job gets
   `contents: write` to create tags and releases, and the wiki job gets it to push to the wiki.
-  The approval check gets only `actions: read`, and the PyPI job only `id-token: write`.
+  The approval check gets only `actions: read`, the PyPI job only `id-token: write`, and the PPA job
+  can only read.
 - **Linting** is not part of CI yet. `ruff check` reports findings on the current code with
   its default rules, which should be fixed before it becomes a required step.

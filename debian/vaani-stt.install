@@ -1,0 +1,3 @@
+debian/bin/vaani usr/bin
+debian/launcher/vaani.desktop usr/share/applications
+vaani/resources/vaani.svg usr/share/icons/hicolor/scalable/apps

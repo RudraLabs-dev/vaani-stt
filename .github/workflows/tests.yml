@@ -92,7 +92,7 @@ jobs:
 
       - name: Shell scripts (shellcheck)
         if: ${{ !cancelled() }}
-        run: shellcheck scripts/*.sh .github/scripts/*.sh
+        run: shellcheck scripts/*.sh .github/scripts/*.sh debian/*.sh
 
   test:
     # Only a release shows its version here, so that nobody takes a pull request for one.
@@ -166,10 +166,51 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" ubuntu:${{ matrix.ubuntu }}
           /src/.github/scripts/fresh_install.sh /src/dist
 
+  ubuntu-package:
+    name: Ubuntu package
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore the compiler cache
+        # Most of the time goes into compiling CTranslate2, which rarely changes.
+        uses: actions/cache@v6
+        with:
+          path: ccache
+          key: ccache-ubuntu-package-${{ hashFiles('debian/**') }}
+          restore-keys: ccache-ubuntu-package-
+
+      - name: Build it as Launchpad does
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: >
+          docker run --rm --cap-add SYS_ADMIN -v "$PWD:/src:ro" -v "$PWD/ubuntu:/out" -v "$PWD/ccache:/ccache"
+          ubuntu:26.04 /src/.github/scripts/build_ubuntu_package.sh "$VERSION" /out
+
+      - name: Restore models
+        # Those that the test jobs keep. Without them, the tests that need them are skipped.
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.local/share/vaani/models
+          key: vaani-models-${{ hashFiles('vaani/models.py') }}-whisper-base-small-tiny
+
+      - name: Install it on a new Ubuntu, and test it there
+        run: |
+          mkdir -p ~/.local/share/vaani/models
+          docker run --rm -v "$PWD:/src:ro" -v ~/.local/share/vaani/models:/models:ro \
+            ubuntu:26.04 /src/.github/scripts/fresh_install.sh /src/ubuntu/package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ubuntu-package
+          path: ubuntu/
+          if-no-files-found: error
+
   tests-passed:
     # The ruleset of main requires this check by its name, so never put a version in it.
     name: All tests passed
-    needs: [build, code-checks, test, fresh-install]
+    needs: [build, code-checks, test, fresh-install, ubuntu-package]
     if: always() # a skipped check would count as passed
     runs-on: ubuntu-latest
     steps:
@@ -179,7 +220,8 @@ jobs:
           CHECKS: ${{ needs.code-checks.result }}
           TEST: ${{ needs.test.result }}
           FRESH: ${{ needs.fresh-install.result }}
+          UBUNTU: ${{ needs.ubuntu-package.result }}
         run: |
-          echo "Build: $BUILD, code checks: $CHECKS, tests: $TEST, install on a new Ubuntu: $FRESH"
+          echo "Build: $BUILD, code checks: $CHECKS, tests: $TEST, install on a new Ubuntu: $FRESH, Ubuntu package: $UBUNTU"
           [[ "$BUILD" == success && "$CHECKS" == success && "$TEST" == success \
-             && "$FRESH" == success ]]
+             && "$FRESH" == success && "$UBUNTU" == success ]]

@@ -35,6 +35,17 @@ x86-64; ARM64 should work but is untested.
 
 ## Install
 
+### On Ubuntu 26.04, with apt
+
+```bash
+sudo add-apt-repository ppa:rudralabs/stable    # once
+sudo apt install vaani-stt
+vaani install                                   # keyboard shortcut, and Vaani on the dock
+```
+
+New versions then come with the updates of the system. Grammar correction with Claude needs the
+installation with pipx.
+
 ### With pipx
 
 ```bash

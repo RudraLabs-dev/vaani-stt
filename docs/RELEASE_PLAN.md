@@ -50,8 +50,9 @@ Flatpak fits this app well because everything it needs already goes through port
 - Work items: manifest, AppStream metainfo with screenshots, OARS rating, 64/128/256 px icons, and submission to Flathub review.
 
 ### Phase 3: `.deb` for Ubuntu/Debian users who prefer apt
-- Build with `dh-virtualenv` or bundle a venv under `/opt/vaani`. Host a PPA or GitHub Releases.
-- The package can depend on `wl-clipboard` and `libxcb-cursor0`, so `vaani install` does not have to add them.
+- Done for Ubuntu 26.04: `ppa:rudralabs/stable`. The package uses the Python packages of Ubuntu, and
+  brings only the four that Ubuntu lacks, in `/usr/lib/vaani` (`debian/README.source`).
+- Older Ubuntu versions lack more of them, so there pipx stays the way to install Vaani.
 
 ### Optional later
 - Snap (strict confinement needs the audio-record and remote-desktop interfaces; review effort is higher).

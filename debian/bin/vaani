@@ -1,0 +1,10 @@
+#!/usr/lib/vaani/bin/python3 -s
+import os
+import sys
+
+# Use only the Python packages of Ubuntu and of this package, also in the programs that Vaani starts.
+os.environ["PYTHONNOUSERSITE"] = "1"
+
+from vaani.cli import main
+
+sys.exit(main())

@@ -1,0 +1,5 @@
+# /usr/lib/vaani is a private Python environment. See README.source in the source package.
+vaani-stt: wrong-path-for-interpreter /usr/lib/vaani/bin/python3 != /usr/bin/python3 [usr/bin/vaani]
+vaani-stt: package-installs-python-pycache-dir *
+# Ready-made libraries, left as their projects published them.
+vaani-stt: unstripped-binary-or-object *

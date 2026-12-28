@@ -14,7 +14,7 @@ Cinnamon, LXQt and Budgie, pinning to the panel is tested, but voice typing is n
 | **0.3 – Flatpak** | Flathub listing, API keys in the system keyring, AppStream screenshots |
 | **0.4 – Native typing** | IBus input-method engine with live preview text, push-to-talk |
 | **0.5 – Faster and lighter** | Streaming recognition, a dedicated keyword spotter for the wake phrase, automatic model choice, GPU support |
-| **1.0** | Test matrix green, privacy policy, Hindi UI, license audit, `.deb`/PPA |
+| **1.0** | Test matrix green, privacy policy, Hindi UI, license audit |
 
 Done so far towards 0.2: the name and license (Apache-2.0) are decided, and CI tests every
 change and releases it automatically ([CI and Releases](CI-and-Releases)).
@@ -40,7 +40,8 @@ change and releases it automatically ([CI and Releases](CI-and-Releases)).
 1. **PyPI + pipx** for early adopters: done, see [Installation](Installation#install-with-pipx).
 2. **Flatpak on Flathub** as the main channel: the microphone, typing, shortcuts and
    clipboard already go through portals.
-3. **`.deb`** for apt users, with the system packages as dependencies.
+3. **`.deb`** for apt users: done for Ubuntu 26.04, see
+   [Installation](Installation#install-with-apt-ubuntu-2604).
 
 Ideas and requests are welcome in the
 [issue tracker](https://github.com/RudraLabs-dev/vaani-stt/issues).

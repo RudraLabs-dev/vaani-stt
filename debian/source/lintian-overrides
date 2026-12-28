@@ -1,0 +1,4 @@
+# Python packages that Ubuntu does not have. See debian/README.source.
+vaani-stt source: source-is-missing *
+# The package has a private Python environment and does not use the helper.
+vaani-stt source: python3-depends-but-no-python3-helper vaani-stt
