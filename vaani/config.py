@@ -15,7 +15,6 @@ from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any
 
 from . import paths
-from .languages import system_language
 
 log = logging.getLogger(__name__)
 
@@ -104,14 +103,14 @@ AUDIO_BACKENDS = {
 
 
 def default_languages() -> list[str]:
-    """English, Hindi and the language of the desktop."""
-    return list(dict.fromkeys(["en", "hi", *(c for c in [system_language()] if c in LANGUAGES)]))
+    """Only English: users tick the other languages they speak."""
+    return ["en"]
 
 
 @dataclass
 class GeneralSettings:
     mode: str = "hybrid"
-    language: str = "auto"
+    language: str = "en"
     languages: list = field(default_factory=default_languages)  # "auto" chooses between these
     overlay: str = "active"
     sounds: bool = True

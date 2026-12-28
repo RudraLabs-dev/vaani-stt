@@ -14,21 +14,6 @@ def spell(data: bytes) -> str:
     return "".join(names[b] for b in data)
 
 
-@pytest.mark.parametrize("env, expected", [
-    ({"LANG": "hi_IN.UTF-8"}, "hi"),
-    ({"LANG": "en_US.UTF-8", "LC_ALL": "fr_FR"}, "fr"),
-    ({"LANG": "C.UTF-8"}, "en"),
-    ({"LANG": "POSIX"}, "en"),
-    ({}, "en"),
-])
-def test_language_of_the_desktop(monkeypatch, env, expected):
-    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        monkeypatch.delenv(name, raising=False)
-    for name, value in env.items():
-        monkeypatch.setenv(name, value)
-    assert languages.system_language() == expected
-
-
 @pytest.mark.parametrize("text, spoken, expected", [
     ("Hello, नमस्ते दुनिया।", ["en", "hi"], "Hello, नमस्ते दुनिया।"),
     ("café – “déjà vu” 😀 ₹500", ["en"], "café – “déjà vu” 😀 ₹500"),
@@ -75,15 +60,14 @@ def test_special_tokens_are_left_alone():
 
 
 # -- settings ---------------------------------------------------------------
-def test_a_new_user_gets_english_hindi_and_the_desktop_language(monkeypatch):
-    monkeypatch.setenv("LC_ALL", "ta_IN.UTF-8")
-    assert config.Settings().spoken_languages() == ["en", "hi", "ta"]
-    monkeypatch.setenv("LC_ALL", "ja_JP.UTF-8")  # not offered by Vaani
-    assert config.Settings().spoken_languages() == ["en", "hi"]
+def test_a_new_user_gets_english():
+    general = config.Settings().general
+    assert (general.language, general.languages) == ("en", ["en"])
 
 
-def test_the_chosen_language_wins(monkeypatch):
+def test_the_chosen_language_wins():
     s = config.Settings()
+    s.general.language = "auto"
     s.general.languages = ["en", "fr"]
     assert s.spoken_languages() == ["en", "fr"]
     s.general.language = "ur"
@@ -93,6 +77,7 @@ def test_the_chosen_language_wins(monkeypatch):
 @pytest.mark.parametrize("saved", [[], ["auto"], ["xx"]])
 def test_an_unusable_list_falls_back_to_the_default(saved):
     s = config.Settings()
+    s.general.language = "auto"
     s.general.languages = saved
     assert s.spoken_languages() == config.default_languages()
 
@@ -108,6 +93,15 @@ def test_settings_of_an_older_version_are_kept(monkeypatch, tmp_path):
     s.general.languages = ["fr"]
     config.save(s)
     assert config.load().general.languages == ["fr"]
+
+
+def test_an_update_keeps_automatic_detection(monkeypatch, tmp_path):
+    """Vaani saves all settings at the first start, so a new default is only for new users."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    file = config.paths.config_file()
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text('{"general": {"language": "auto", "languages": ["en", "hi"]}}')
+    assert config.load().spoken_languages() == ["en", "hi"]
 
 
 def test_a_broken_list_in_the_settings_file_is_ignored(monkeypatch, tmp_path):
@@ -223,7 +217,7 @@ def transcriber(monkeypatch):
     monkeypatch.setattr(models, "whisper_available", lambda size: True)
     monkeypatch.setattr(tuning, "load", lambda: None)
     s = config.Settings()
-    s.general.languages = ["en", "hi"]
+    s.general.language, s.general.languages = "auto", ["en", "hi"]
     t = asr.Transcriber(s)
     t._offline = SimpleNamespace(transcribe=lambda *a, **k: asr.Transcript("offline text", "hi", "offline:base", 0.1))
     t.online_ready = lambda: True

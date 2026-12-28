@@ -99,8 +99,8 @@ Raise **Pause that ends a phrase** (default 700 ms) to 1000–1200 ms.
 
 ## Wrong words or wrong language
 
-- In Settings → General → **I speak**, tick only the languages you speak. If you always speak
-  one, choose it instead of *Auto-detect*.
+- Vaani starts with English. In Settings → General → **Language**, choose the language you
+  speak. If you speak more than one, choose *Auto-detect* and tick only those under **I speak**.
 - Add names and jargon to **My vocabulary**, and fixed spellings to **My words**.
 - Try a bigger model, or an online provider. For Hindi in Devanagari you need at least `small`.
 

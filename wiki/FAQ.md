@@ -18,10 +18,11 @@ of each phrase is sent to your speech provider. See [Privacy](Privacy).
 
 **Which languages work?**
 English, Hindi, Bengali, Marathi, Tamil, Telugu, Gujarati, Punjabi, Urdu, Spanish, French and
-German are in the language list. *Auto-detect* chooses between the languages you tick under
-**Settings → General → I speak**: English, Hindi and the language of your desktop to begin
-with. Letters that none of them uses are never typed. For Indian languages a bigger model
-(`small` or larger) or an online provider gives much better results.
+German are in the language list. Vaani starts with English. For another language, choose it
+under **Settings → General → Language**. If you speak more than one, choose *Auto-detect* there
+and tick each of them under **I speak**. Letters that none of them uses are never typed. For
+Indian languages a bigger model (`small` or larger) or an online provider gives much better
+results.
 
 **How do I type Hinglish?**
 It depends on the model. `base` mostly writes Hindi speech in Roman letters, or as an English

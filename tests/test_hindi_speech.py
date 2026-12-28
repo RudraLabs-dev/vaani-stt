@@ -30,7 +30,7 @@ pytestmark = pytest.mark.skipif(not models.whisper_available("small"), reason="t
 def transcriber():
     settings = config.Settings()
     settings.general.mode = "offline"
-    settings.general.languages = ["en", "hi"]  # what a new user in India has
+    settings.general.language, settings.general.languages = "auto", ["en", "hi"]
     settings.asr.offline_model = "small"
     return asr.Transcriber(settings)
 
