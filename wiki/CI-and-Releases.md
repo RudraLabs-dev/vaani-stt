@@ -41,8 +41,9 @@ The first six are the Tests workflow, which a release runs first. The others are
    installs the wheel with pipx in an empty container, runs `vaani install`, and starts the app on
    X11 and on Wayland. It fails if `vaani install` misses a system package that Vaani needs
    (the list is in `vaani/osdeps.py`), or does not say what to do when `sudo` is refused.
-5. **Ubuntu package**: builds the package for the PPA the way Launchpad does, in an empty
-   Ubuntu 26.04 container and without a network, and checks it with `lintian`. Then
+5. **Ubuntu packages**, for 22.04, 24.04 and 26.04: one job makes the source packages. For each
+   Ubuntu version, another builds the package from them the way Launchpad does, in an empty
+   container and without a network, and checks it with `lintian`. Then
    `fresh_install.sh` installs it with apt in another empty container, starts the app, turns a
    recording into text, runs the test suite with the Python packages of Ubuntu, and checks that
    removing the package leaves nothing behind.
@@ -56,7 +57,7 @@ The first six are the Tests workflow, which a release runs first. The others are
 9. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
    GitHub release covers this too.
 10. **Send to the Ubuntu PPA**: waits for the same approval and for the GitHub release, then signs
-    the source package of job 5 and uploads it to Launchpad (setup below). If this fails, GitHub and PyPI
+    the source packages of job 5 and uploads them to Launchpad (setup below). If this fails, GitHub and PyPI
     still have the release.
 
 Only one release runs at a time, so two quick pushes never get the same version. A run that
@@ -151,7 +152,7 @@ from them itself. That takes a while after the upload: the state is on the page 
 |---|---|
 | `debian/` | Describes the package. `debian/README.source` says what is in it and why |
 | `debian/wheels/<series>.txt` | The ready-made Python packages for one Ubuntu series, with checksums. Each file here gives one source package |
-| `.github/scripts/build_ubuntu_package.sh` | Builds the source packages, and the package from them |
+| `.github/scripts/build_ubuntu_package.sh` | Builds the package from its source package, and checks it |
 | `.github/scripts/upload_to_ppa.sh` | Signs the source packages and uploads them. Skips a version that the PPA already has |
 
 The environment `release` holds two secrets: `PPA_GPG_PRIVATE_KEY`, a signing key made only for

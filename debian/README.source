@@ -1,13 +1,24 @@
-Ubuntu does not have four of the Python packages that Vaani needs, and Launchpad builds
+Ubuntu does not have some of the Python packages that Vaani needs, and Launchpad builds
 without a network. So the source package brings them along, as extra upstream archives:
 
   ctranslate2/     source of CTranslate2, compiled here with OpenBLAS and oneDNN of Ubuntu.
                    (Its ready-made wheel contains Intel MKL, which has no open source license.)
-  wheels-<series>/ ready-made wheels from PyPI: faster-whisper, tokenizers and sherpa-onnx.
-                   Versions and checksums are in debian/wheels/<series>.txt.
+  wheels-<series>/ ready-made wheels from PyPI. Versions and checksums are in
+                   debian/wheels/<series>.txt:
+                     all series             faster-whisper, tokenizers and sherpa-onnx
+                     before Ubuntu 26.04    also PySide6, huggingface-hub and sounddevice
+                   Before Ubuntu 26.04 there is also build-tools/ (debian/build-tools.txt),
+                   newer Python build tools, which do not get into the package.
+  onednn/          only for Ubuntu 22.04, whose oneDNN is too old: its source, linked into
+                   CTranslate2.
 
-Everything else comes from Ubuntu. faster-whisper also names onnxruntime, but only for its own
-voice detection. Vaani does not use that, so the package does not depend on it.
+Everything else comes from Ubuntu. What only some series need from there is in
+debian/depends/<series>. faster-whisper also names onnxruntime, but only for its own voice
+detection. Vaani does not use that, so the package does not depend on it.
+
+Of PySide6, debian/copy_pyside.py takes only the parts that Vaani uses. The build needs the Qt
+plugins of Ubuntu only for the system libraries that come with them: dpkg-shlibdeps looks up
+there which packages the bundled Qt depends on.
 
 The compiled wheels fit one version of Python and one kind of processor, so there is one source
 package for each Ubuntu series, for amd64 only.

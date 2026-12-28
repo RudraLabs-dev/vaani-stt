@@ -40,8 +40,8 @@ change and releases it automatically ([CI and Releases](CI-and-Releases)).
 1. **PyPI + pipx** for early adopters: done, see [Installation](Installation#install-with-pipx).
 2. **Flatpak on Flathub** as the main channel: the microphone, typing, shortcuts and
    clipboard already go through portals.
-3. **`.deb`** for apt users: done for Ubuntu 26.04, see
-   [Installation](Installation#install-with-apt-ubuntu-2604).
+3. **`.deb`** for apt users: done for Ubuntu 22.04, 24.04 and 26.04, see
+   [Installation](Installation#install-with-apt-ubuntu).
 
 Ideas and requests are welcome in the
 [issue tracker](https://github.com/RudraLabs-dev/vaani-stt/issues).

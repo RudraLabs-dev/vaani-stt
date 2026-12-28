@@ -34,6 +34,36 @@ Comment:
  Also contains ONNX Runtime (Copyright Microsoft Corporation, Expat) and
  libasound (Copyright the ALSA project, LGPL-2.1+), unchanged.
 
+Files: wheels-*/huggingface_hub-*
+Copyright: The HuggingFace Team
+License: Apache-2.0
+Comment: Only for Ubuntu before 26.04.
+
+Files: wheels-*/sounddevice-*
+Copyright: 2015- Matthias Geier
+License: Expat
+Comment: Only for Ubuntu before 26.04.
+
+Files: wheels-*/pyside6_essentials-* wheels-*/shiboken6-*
+Copyright: The Qt Company Ltd. and other contributors
+License: LGPL-3
+Comment:
+ Only for Ubuntu before 26.04. The package has a part of the files, unchanged.
+ Their source is at https://download.qt.io/official_releases/QtForPython/pyside6/
+ and https://download.qt.io/official_releases/qt/
+ Also contains ICU (Copyright Unicode, Inc., Unicode-3.0).
+
+Files: wheels-*/build-tools/*
+Copyright: The authors of setuptools, setuptools-scm, pybind11, packaging, tomli
+           and typing-extensions
+License: Expat and BSD-3-clause and PSF-2.0
+Comment: Only for the build, not in the package.
+
+Files: onednn/*
+Copyright: 2016- Intel Corporation and other contributors
+License: Apache-2.0
+Comment: Only for Ubuntu 22.04.
+
 License: Apache-2.0
  On Debian and Ubuntu systems, the full text of the Apache License 2.0 is in
  /usr/share/common-licenses/Apache-2.0.
@@ -56,3 +86,13 @@ License: Expat
  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  SOFTWARE.
+
+License: LGPL-3
+ On Debian and Ubuntu systems, the full text of the GNU Lesser General Public
+ License version 3 is in /usr/share/common-licenses/LGPL-3.
+
+License: BSD-3-clause
+ The full text is in the *.dist-info/ folder of the wheel.
+
+License: PSF-2.0
+ The full text is in the *.dist-info/ folder of the wheel.

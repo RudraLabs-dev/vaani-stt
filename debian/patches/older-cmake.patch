@@ -1,0 +1,9 @@
+Description: CTranslate2 also builds with the CMake 3.22 of Ubuntu 22.04
+Forwarded: not-needed
+--- a/ctranslate2/CMakeLists.txt
++++ b/ctranslate2/CMakeLists.txt
+@@ -1,3 +1,3 @@
+-cmake_minimum_required(VERSION 3.24)
++cmake_minimum_required(VERSION 3.22)
+
+ # Set policy for setting the MSVC runtime library for static MSVC builds

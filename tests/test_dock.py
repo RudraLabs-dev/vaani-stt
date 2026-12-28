@@ -139,12 +139,15 @@ function print(text) { printed.push(text); }
 @pytest.fixture
 def plasma(monkeypatch, home, qapp):
     """Runs the script that Vaani sends to Plasma, in a JavaScript engine like Plasma's."""
-    qml = pytest.importorskip("PySide6.QtQml", exc_type=ImportError)
+    try:
+        from PySide6 import QtQml
+    except ImportError as error:  # it is not installed, or lacks a system library
+        pytest.skip(str(error))
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
     monkeypatch.setattr(dock.shutil, "which", lambda _tool: None)
 
     def run(pin, stored):
-        engine = qml.QJSEngine()
+        engine = QtQml.QJSEngine()
         engine.evaluate(PLASMA % json.dumps(stored))
 
         def evaluate_script(_name, _path, _interface, method, _signature, body):

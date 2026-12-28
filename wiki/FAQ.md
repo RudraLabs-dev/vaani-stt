@@ -59,7 +59,7 @@ See [Roadmap](Roadmap).
 Not yet. Streaming recognition with live text is planned.
 
 **Is it on PyPI, Flathub or apt?**
-It is on [PyPI](https://pypi.org/project/vaani-stt/) and, for Ubuntu 26.04, in the PPA
+It is on [PyPI](https://pypi.org/project/vaani-stt/) and, for Ubuntu 22.04, 24.04 and 26.04, in the PPA
 `ppa:rudralabs/stable`, both as `vaani-stt`: see [Installation](Installation). A Flatpak is planned: see
 [Roadmap](Roadmap).
 

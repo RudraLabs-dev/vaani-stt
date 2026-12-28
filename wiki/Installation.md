@@ -20,7 +20,7 @@
 
 More detail per desktop: [Desktop Support](Desktop-Support).
 
-## Install with apt (Ubuntu 26.04)
+## Install with apt (Ubuntu)
 
 ```bash
 sudo add-apt-repository ppa:rudralabs/stable    # once
@@ -28,12 +28,12 @@ sudo apt install vaani-stt
 vaani install                                   # keyboard shortcut, and Vaani on the dock
 ```
 
-The [PPA](https://launchpad.net/~rudralabs/+archive/ubuntu/stable) has every release for Ubuntu 26.04
-on x86-64. The system packages come along, new versions come with the updates of the system, and
+The [PPA](https://launchpad.net/~rudralabs/+archive/ubuntu/stable) has every release for Ubuntu 22.04,
+24.04 and 26.04 on x86-64. The system packages come along, new versions come with the updates of the system, and
 the offline models are downloaded when Vaani starts for the first time.
 
-Grammar correction with Claude is not in this package, because Ubuntu's version of the
-`anthropic` library is too old for it. Install Vaani with pipx if you want that.
+Grammar correction with Claude is not in this package, because Ubuntu has no version of the
+`anthropic` library that is new enough for it. Install Vaani with pipx if you want that.
 
 ## Install with pipx
 
