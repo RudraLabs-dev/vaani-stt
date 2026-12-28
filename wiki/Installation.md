@@ -20,6 +20,21 @@
 
 More detail per desktop: [Desktop Support](Desktop-Support).
 
+## Install with apt (Ubuntu 26.04)
+
+```bash
+sudo add-apt-repository ppa:rudralabs/stable    # once
+sudo apt install vaani-stt
+vaani install                                   # keyboard shortcut, and Vaani on the dock
+```
+
+The [PPA](https://launchpad.net/~rudralabs/+archive/ubuntu/stable) has every release for Ubuntu 26.04
+on x86-64. The system packages come along, new versions come with the updates of the system, and
+the offline models are downloaded when Vaani starts for the first time.
+
+Grammar correction with Claude is not in this package, because Ubuntu's version of the
+`anthropic` library is too old for it. Install Vaani with pipx if you want that.
+
 ## Install with pipx
 
 Every release is on [PyPI](https://pypi.org/project/vaani-stt/) as `vaani-stt`. The name
@@ -122,6 +137,8 @@ with ✔ or ✘ for each.
 
 ## Upgrade
 
+With apt, Vaani is updated together with the system.
+
 With pipx:
 
 ```bash
@@ -134,7 +151,7 @@ From source:
 cd vaani-stt && git pull && ./scripts/install.sh
 ```
 
-The installer upgrades the existing environment in place. Both ways keep your settings, models
+The installer upgrades the existing environment in place. All of these keep your settings, models
 and voice print.
 
 Restart Vaani after upgrading: `vaani quit`, then `vaani`.
@@ -153,11 +170,12 @@ panel, the command, the launcher, the icon, autostart and the Python environment
 the typing permission. A shortcut that you added by hand stays: remove it in your desktop's settings.
 The [system packages](#system-packages) stay too, because other programs may use them.
 
-Installed with pipx:
+Installed with apt or pipx:
 
 ```bash
 vaani quit; vaani shortcut --remove; vaani dock --remove
-pipx uninstall vaani-stt
+sudo apt remove vaani-stt         # installed with apt
+pipx uninstall vaani-stt          # installed with pipx
 rm -f ~/.local/share/applications/vaani.desktop ~/.config/autostart/vaani.desktop \
       ~/.local/share/icons/hicolor/scalable/apps/vaani.svg
 ```

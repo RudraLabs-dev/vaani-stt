@@ -2,7 +2,7 @@ name: Release
 
 # Every change to the app on main is built with its new version number, and that
 # package is tested (tests.yml). Then the run waits: nothing is released (GitHub Release
-# with the wheel and sdist, and PyPI once enabled) before a reviewer of the
+# with the wheel and sdist, the Ubuntu PPA, and PyPI once enabled) before a reviewer of the
 # environment "release" approves it. Pull requests never start this workflow.
 # How versions are chosen: .github/scripts/next_version.py
 # Details: wiki page "CI and Releases" (source: wiki/CI-and-Releases.md).
@@ -100,3 +100,41 @@ jobs:
           path: dist
 
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  ppa:
+    name: Send v${{ needs.tests.outputs.version }} to the Ubuntu PPA
+    # It waits for the approval next to the GitHub release, so one approval covers both. If it
+    # needed that job, it would start to wait only after it, and ask for a second approval.
+    needs: [tests, approval-check]
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+      url: https://launchpad.net/~rudralabs/+archive/ubuntu/stable/+packages
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ubuntu-package
+          path: ubuntu
+
+      - name: Wait for the GitHub release
+        # If that fails, nothing may go to the PPA either.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.tests.outputs.version }}
+        run: |
+          timeout 10m bash -c \
+            'until gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; do sleep 10; done'
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends devscripts dput
+
+      - name: Sign the source package and send it
+        # The only step that sees the signing key.
+        env:
+          PPA_GPG_PRIVATE_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
+          PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}
+        run: .github/scripts/upload_to_ppa.sh ubuntu

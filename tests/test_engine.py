@@ -111,7 +111,8 @@ def test_dictation_types_recognised_text(engine_factory):
     feed(eng, audio.read_wav(WAVS / "en-combined.wav"))
     assert events.event.wait(60), "nothing was typed"
     typed = eng._typer.out
-    assert "captain" in typed.lower() and typed[0].isupper()
+    # Whisper `base` hears other words of this recording differently with every math library.
+    assert "appearance" in typed.lower() and typed[0].isupper()
     eng.stop_listening()
     assert eng.state == State.OFF
 

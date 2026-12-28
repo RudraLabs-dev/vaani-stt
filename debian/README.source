@@ -1,0 +1,15 @@
+Ubuntu does not have four of the Python packages that Vaani needs, and Launchpad builds
+without a network. So the source package brings them along, as extra upstream archives:
+
+  ctranslate2/     source of CTranslate2, compiled here with OpenBLAS and oneDNN of Ubuntu.
+                   (Its ready-made wheel contains Intel MKL, which has no open source license.)
+  wheels-<series>/ ready-made wheels from PyPI: faster-whisper, tokenizers and sherpa-onnx.
+                   Versions and checksums are in debian/wheels/<series>.txt.
+
+Everything else comes from Ubuntu. faster-whisper also names onnxruntime, but only for its own
+voice detection. Vaani does not use that, so the package does not depend on it.
+
+The compiled wheels fit one version of Python and one kind of processor, so there is one source
+package for each Ubuntu series, for amd64 only.
+
+debian/build-source.sh puts the source packages together, and writes debian/changelog.

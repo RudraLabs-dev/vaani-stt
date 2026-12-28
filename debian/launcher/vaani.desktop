@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Vaani
+GenericName=Voice Typing
+Comment=Type with your voice in any app (offline + online)
+Exec=/usr/bin/vaani run
+Icon=vaani
+Terminal=false
+Categories=Utility;Accessibility;AudioVideo;
+Keywords=voice;dictation;speech;typing;whisper;
+StartupNotify=false
