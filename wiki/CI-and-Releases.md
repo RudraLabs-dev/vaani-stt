@@ -28,7 +28,7 @@ merge commit (not in a commit of the pull request, which could then not be merge
 
 ### Jobs
 
-The first six are the Tests workflow, which a release runs first. The others are only in a release.
+The first seven are the Tests workflow, which a release runs first. The others are only in a release.
 
 1. **Build**: chooses the version (below), builds the sdist and wheel with it, and checks them
    with `twine check`.
@@ -47,16 +47,21 @@ The first six are the Tests workflow, which a release runs first. The others are
    `fresh_install.sh` installs it with apt in another empty container, starts the app, turns a
    recording into text, runs the test suite with the Python packages of Ubuntu, and checks that
    removing the package leaves nothing behind.
-6. **All tests passed**: succeeds only if the build and all these jobs did. This is the check
+6. **Fedora packages**, for 44 and 45: `fedora/build-source.sh` makes the source package,
+   `build_fedora_package.sh` builds the package from it in an empty Fedora container without a
+   network, and `fresh_install.sh` tests it like the Ubuntu one. The packages are attached to the run
+   as `fedora-44-package` and `fedora-45-package`. They are not published anywhere yet. How the
+   package is made: [`fedora/README.md`](https://github.com/RudraLabs-dev/vaani-stt/blob/main/fedora/README.md).
+7. **All tests passed**: succeeds only if the build and all these jobs did. This is the check
    that `main` requires (below).
-7. **Check that releases need approval**: stops the run if the environment `release` has no
+8. **Check that releases need approval**: stops the run if the environment `release` has no
    required reviewers (below).
-8. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
+9. **GitHub release**: waits for approval, then creates the tag `vX.Y.Z` on the tested commit and a release named
    *Vaani X.Y.Z* with the wheel and sdist attached. Release notes are generated from the
    commits and pull requests since the previous release.
-9. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
-   GitHub release covers this too.
-10. **Send to the Ubuntu PPA**: waits for the same approval and for the GitHub release, then signs
+10. **Publish to PyPI**: uploads the same wheel and sdist (setup below). The approval of the
+    GitHub release covers this too.
+11. **Send to the Ubuntu PPA**: waits for the same approval and for the GitHub release, then signs
     the source packages of job 5 and uploads them to Launchpad (setup below). If this fails, GitHub and PyPI
     still have the release.
 

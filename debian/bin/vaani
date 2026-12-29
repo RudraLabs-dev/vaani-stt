@@ -2,7 +2,7 @@
 import os
 import sys
 
-# Use only the Python packages of Ubuntu and of this package, also in the programs that Vaani starts.
+# Use only the Python packages of the system and of this package, also in the programs that Vaani starts.
 os.environ["PYTHONNOUSERSITE"] = "1"
 
 from vaani.cli import main
