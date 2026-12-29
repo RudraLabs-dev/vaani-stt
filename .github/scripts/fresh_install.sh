@@ -131,8 +131,8 @@ starts Wayland XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-9 QT_QPA_PLATFOR
 # Python packages, and their own build of CTranslate2.
 if [[ $kind != wheel ]]; then
     step "One OpenMP library"
-    # With two, their threads get in each other's way: on Fedora that made speech to text four times
-    # slower, and now and then stopped the whole virtual machine for minutes.
+    # With two, each has its own threads, and those of one wait while the other works. In a container
+    # with Fedora's oneDNN, that made the speech model take almost twice as long.
     openmp="$(as_user /usr/lib/vaani/bin/python3 -s -c 'if True:
         import re, ctranslate2, faster_whisper, sherpa_onnx
         with open("/proc/self/maps") as maps:
