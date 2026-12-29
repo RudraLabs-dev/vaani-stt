@@ -64,7 +64,7 @@ The first seven are the Tests workflow, which a release runs first. The others a
     the source packages of job 5 and uploads them to Launchpad (setup below). If this fails, GitHub and PyPI
     still have the release.
 12. **Build on Fedora COPR**: waits for the same approval and for the GitHub release. Then it has COPR
-    build the package from the new tag, and waits for the result (setup below).
+    build the package from the new tag, and waits up to an hour for the result (setup below).
 
 Only one release runs at a time, so two quick pushes never get the same version. A run that
 waits for approval counts as running: the next push waits until you approve or reject it. If
@@ -180,6 +180,9 @@ signs it. So GitHub sends nothing but the number of the version.
 | `fedora/` | Describes the package. `fedora/README.md` says what is in it and why |
 | `fedora/copr-sources.sh` | Runs on COPR, and gets the sources of the version |
 | `.github/scripts/build_on_copr.sh` | Starts the build, and fails if COPR does not build that version. Skips a version that COPR already has |
+
+COPR can have a queue of several hours. If the build still waits after an hour, the job ends with a warning and
+the address of the build, and COPR goes on by itself. Look there later whether it worked.
 
 This is how it was set up:
 

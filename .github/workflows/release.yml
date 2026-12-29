@@ -144,7 +144,6 @@ jobs:
     # Like the PPA job, it waits for the approval next to the GitHub release.
     needs: [tests, approval-check]
     runs-on: ubuntu-latest
-    timeout-minutes: 240 # COPR builds two packages, and may have a queue
     environment:
       name: release
       url: https://copr.fedorainfracloud.org/coprs/rudralabs/stable/package/vaani-stt/

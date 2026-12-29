@@ -206,6 +206,7 @@ def copr(run):
         (run.home / "states").write_text("".join(f"{state}\n" for state in states))
         old = f'{{"id": 7, "source_package": {{"version": "{before}"}}}}' if before else "null"
         new = '{"id": 8, "source_package": {"version": null}}'
+        version = f'\\"{built}\\"' if built else "null"
         done = run(script, *args, COPR_WEBHOOK="https://copr.test/webhook", tools={
             "curl": f"""for last; do :; done
                 case "$last" in
@@ -213,7 +214,7 @@ def copr(run):
                 */package*) latest='{old}'; [ -e "$HOME/started" ] && latest='{new}'
                     echo "{{\\"builds\\": {{\\"latest\\": $latest, \\"latest_succeeded\\": "'{old}'"}}}}";;
                 */build/8) state="$(head -n 1 "$HOME/states")"; sed -i 1d "$HOME/states"
-                    echo "{{\\"state\\": \\"$state\\", \\"source_package\\": {{\\"version\\": \\"{built}\\"}}}}";;
+                    echo "{{\\"state\\": \\"$state\\", \\"source_package\\": {{\\"version\\": {version}}}}}";;
                 *) exit 22;; esac""",
             "sleep": 'echo "sleep $1" >>"$HOME/calls"',
         })
@@ -235,10 +236,18 @@ def test_the_first_build_on_copr_and_a_second_package_of_a_version(copr):
     assert "--data 1.0 2 " in calls[0]
 
 
-@pytest.mark.parametrize("changed", [{"states": ["running", "failed"]}, {"built": "0.9-1"}])
+@pytest.mark.parametrize("changed", [{"states": ["running", "failed"]}, {"built": "0.9-1"},
+                                     {"states": ["pending"] * 60, "built": "0.9-1"}])
 def test_the_release_job_fails_when_copr_did_not_build_that_version(copr, changed):
     done, _ = copr(**changed)
     assert done.returncode == 1 and "coprs/build/8/" in done.stdout
+
+
+@pytest.mark.parametrize("built", ["1.0-1", None])  # None: COPR does not even have the sources yet
+def test_a_long_queue_on_copr_does_not_hold_up_the_release(copr, built):
+    done, calls = copr(states=["pending"] * 60, built=built)
+    assert done.returncode == 0 and "::warning::" in done.stdout and "coprs/build/8/" in done.stdout
+    assert calls.count("sleep 60") == 60
 
 
 def test_the_release_job_fails_when_copr_starts_no_build(copr):
