@@ -1,4 +1,5 @@
-"""scripts/install.sh (its check before the installation) and scripts/uninstall.sh.
+"""scripts/install.sh (its check before the installation), scripts/uninstall.sh and
+.github/scripts/upload_to_ppa.sh.
 
 They run in an empty home directory, and the system tools they ask are replaced by fakes.
 """
@@ -139,3 +140,53 @@ def test_uninstall_refuses_an_unknown_option_before_it_removes_anything(installe
     done = installed("uninstall.sh", "--purg")
     assert done.returncode == 1 and "Nothing was removed" in done.stderr
     assert files(installed) == before and not (installed.home / "calls").exists()
+
+
+# --- .github/scripts/upload_to_ppa.sh ---
+
+@pytest.fixture
+def upload(run, tmp_path):
+    """Sends a release for two Ubuntu series. refused: how many uploads Launchpad refuses first. there: a version
+    that the PPA already has. Returns the result, and the uploads and pauses in their order."""
+    script = SCRIPTS.parent / ".github/scripts/upload_to_ppa.sh"
+    if not script.exists() or not shutil.which("jq", path="/usr/bin:/bin"):
+        pytest.skip("needs the repository and jq")
+    for series in ("jammy", "noble"):
+        changes = tmp_path / "ubuntu" / series / "vaani-stt_source.changes"
+        changes.parent.mkdir(parents=True)
+        changes.write_text(f"Version: 1.0~{series}\n")
+
+    def send(refused=0, there="nothing"):
+        done = run(script, str(tmp_path / "ubuntu"), PPA_GPG_PRIVATE_KEY="key", PPA_GPG_PASSPHRASE="password", tools={
+            "gpg": "echo fpr:::::::::KEY:",
+            "gpgconf": "",
+            "debsign": "",
+            # Without no-cache, Launchpad can answer as before the last upload.
+            "curl": f"""case "$*" in *no-cache*version={there}) echo '{{"entries": [{{}}]}}';;
+                *) echo '{{"entries": []}}';; esac""",
+            "dput": f"""sed -n 's/^Version:/upload/p' "$2" >>"$HOME/calls"
+                [ "$(grep -c upload "$HOME/calls")" -gt {refused} ]""",
+            "sleep": 'echo "sleep $1" >>"$HOME/calls"',
+        })
+        return done, (run.home / "calls").read_text().splitlines()
+
+    return send
+
+
+def test_a_refused_upload_is_tried_again_after_a_pause(upload):
+    done, calls = upload(refused=2)
+    assert done.returncode == 0, done.stderr
+    assert [call.split()[0] for call in calls] == ["upload", "sleep", "upload", "sleep", "upload", "upload"]
+    assert calls[-2:] == ["upload 1.0~jammy", "upload 1.0~noble"]
+
+
+def test_the_upload_fails_when_every_attempt_is_refused(upload):
+    done, calls = upload(refused=100)
+    assert done.returncode != 0
+    assert calls.count("upload 1.0~jammy") == 5 and "upload 1.0~noble" not in calls
+
+
+def test_a_version_that_the_ppa_has_is_not_sent_again(upload):
+    done, calls = upload(there="1.0~jammy")
+    assert done.returncode == 0, done.stderr
+    assert calls == ["upload 1.0~noble"]
