@@ -3,8 +3,10 @@
 Fedora lacks a few of the Python packages that Vaani needs, and packages are built without a
 network. So the source package brings them along:
 
-- **CTranslate2**, as source, compiled here with OpenBLAS and oneDNN of Fedora. (Its ready-made wheel
-  contains Intel MKL, which has no open source license.)
+- **CTranslate2**, as source, compiled here with OpenBLAS of Fedora. (Its ready-made wheel contains
+  Intel MKL, which has no open source license.)
+- **oneDNN**, as source, linked into CTranslate2. Fedora has it, but built for the OpenMP library of
+  LLVM, while CTranslate2 and OpenBLAS use that of GCC. One program should not have both.
 - **faster-whisper** and **sherpa-onnx**, as ready-made wheels from PyPI. Versions and checksums are in
   `wheels.txt`. sherpa-onnx has one wheel for each version of Python: a new Fedora with a new Python
   needs one more line there, and one more `Source` in `vaani-stt.spec`.

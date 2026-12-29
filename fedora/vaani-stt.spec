@@ -1,5 +1,6 @@
 # fedora/build-source.sh fills in the @…@ and makes the source package. See fedora/README.md.
 %global ct2_version @CT2_VERSION@
+%global onednn_version @ONEDNN_VERSION@
 
 # Vaani gets a private Python environment, which also sees the Python packages of Fedora.
 # It holds only what Fedora does not have.
@@ -17,12 +18,15 @@
 %global __brp_strip_static_archive %{nil}
 %global __brp_strip_comment_note %{nil}
 
+# It makes the build slow, and oneDNN is linked in as a static library.
+%global _lto_cflags %{nil}
+
 Name:           vaani-stt
 Version:        @VERSION@
 Release:        @REVISION@%{?dist}
 Summary:        Voice typing for any app, offline or online
 
-# Vaani, sherpa-onnx and cpu_features: Apache-2.0. CTranslate2, spdlog, faster-whisper and the ONNX
+# Vaani, sherpa-onnx, oneDNN and cpu_features: Apache-2.0. CTranslate2, spdlog, faster-whisper and the ONNX
 # Runtime in sherpa-onnx: MIT. The ALSA library in sherpa-onnx: LGPL-2.1-or-later.
 License:        Apache-2.0 AND MIT AND LGPL-2.1-or-later
 URL:            https://github.com/RudraLabs-dev/vaani-stt
@@ -30,6 +34,7 @@ Source0:        %{name}-%{version}.tar.gz
 Source1:        ctranslate2-%{ct2_version}.tar.xz
 Source2:        faster_whisper-1.2.1-py3-none-any.whl
 Source3:        sherpa_onnx_core-2.0.4-py3-none-manylinux2014_x86_64.whl
+Source4:        oneDNN-%{onednn_version}.tar.gz
 Source314:      sherpa_onnx-2.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
 Source315:      sherpa_onnx-2.0.4-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
 
@@ -39,7 +44,6 @@ BuildRequires:  chrpath
 BuildRequires:  cmake
 BuildRequires:  desktop-file-utils
 BuildRequires:  gcc-c++
-BuildRequires:  onednn-devel
 BuildRequires:  openblas-devel
 BuildRequires:  python3-devel
 BuildRequires:  python3-pip
@@ -78,14 +82,26 @@ The speech models are not part of this package. Vaani downloads them when it
 starts for the first time.
 
 %prep
-%autosetup -b 1
+# Not autosetup: it unpacks only the last of the additional sources.
+%setup -q -b 1 -b 4
 
 %build
 %set_build_flags
+# The package has no debug symbols, and they make the build slow and very large.
+export CFLAGS="$CFLAGS -g0" CXXFLAGS="$CXXFLAGS -g0"
+# The oneDNN of Fedora works with the OpenMP library of LLVM, and CTranslate2 and OpenBLAS with that of
+# GCC. Both in one program means two sets of threads that wait for work at the same time.
+cmake -S ../oneDNN-%{onednn_version} -B ct2/onednn -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$PWD/ct2/root" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    -DONEDNN_LIBRARY_TYPE=STATIC -DONEDNN_BUILD_EXAMPLES=OFF -DONEDNN_BUILD_TESTS=OFF -DONEDNN_BUILD_GRAPH=OFF \
+    -DONEDNN_ENABLE_WORKLOAD=INFERENCE "-DONEDNN_ENABLE_PRIMITIVE=CONVOLUTION;REORDER"
+cmake --build ct2/onednn --parallel %{_smp_build_ncpus}
+cmake --install ct2/onednn
+
 # Not the macro for cmake: it would make shared libraries of the parts that CTranslate2 brings along.
 cmake -S ../ctranslate2-%{ct2_version} -B ct2/build -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$PWD/ct2/root" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-    -DBUILD_CLI=OFF -DWITH_MKL=OFF -DWITH_DNNL=ON -DWITH_OPENBLAS=ON -DOPENMP_RUNTIME=COMP \
+    -DCMAKE_PREFIX_PATH="$PWD/ct2/root" -DBUILD_CLI=OFF -DWITH_MKL=OFF -DWITH_DNNL=ON -DWITH_OPENBLAS=ON -DOPENMP_RUNTIME=COMP \
     -DOPENBLAS_INCLUDE_DIR=%{_includedir}/openblas -DOPENBLAS_LIBRARY=%{_libdir}/libopenblaso.so
 cmake --build ct2/build --parallel %{_smp_build_ncpus}
 cmake --install ct2/build

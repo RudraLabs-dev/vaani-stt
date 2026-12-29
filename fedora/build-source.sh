@@ -2,7 +2,7 @@
 # Put together the Fedora source package of a version:
 #   ./fedora/build-source.sh 0.1.12 [folder for the result] [number of the package, if the first one was wrong]
 # The source is that of the release. Before the release exists, it is the current commit, which the
-# release then gets. Needs git, python3 with pip, and rpmbuild. See fedora/README.md.
+# release then gets. Needs curl, git, python3 with pip, and rpmbuild. See fedora/README.md.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -10,7 +10,9 @@ NAME=vaani-stt
 VERSION="${1:?Which version? For example: 0.1.12}"
 OUT="$(realpath -m "${2:-dist/rpm}")"
 REVISION="${3:-1}"
-CT2_VERSION="$(sed -n 's/^CT2_VERSION=//p' debian/build-source.sh)"  # the same one as for Ubuntu
+# The same ones as for Ubuntu.
+CT2_VERSION="$(sed -n 's/^CT2_VERSION=//p' debian/build-source.sh)"
+ONEDNN_VERSION="$(sed -n 's/^ONEDNN_VERSION=//p' debian/build-source.sh)"
 COMMIT="$(git rev-parse -q --verify "v$VERSION^{commit}" || git rev-parse HEAD)"
 TIME="$(git log -1 --format=%ct "$COMMIT")"
 
@@ -28,6 +30,9 @@ find "$WORK/ctranslate2-$CT2_VERSION" -name .git -prune -exec rm -rf {} +
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$TIME" -C "$WORK" -cf - "ctranslate2-$CT2_VERSION" \
     | xz -T0 > "$WORK/SOURCES/ctranslate2-$CT2_VERSION.tar.xz"
 
+curl --fail --silent --show-error --location -o "$WORK/SOURCES/oneDNN-$ONEDNN_VERSION.tar.gz" \
+    "https://github.com/uxlfoundation/oneDNN/archive/refs/tags/v$ONEDNN_VERSION.tar.gz"
+
 while read -r file sha256; do
     [[ -n $file && $file != "#"* ]] || continue
     IFS=- read -r package version python abi platform <<<"${file%.whl}"
@@ -42,5 +47,6 @@ done < fedora/wheels.txt
 
 # The versions are written into the spec: whoever builds the package has only the source package.
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@REVISION@/$REVISION/g" -e "s/@CT2_VERSION@/$CT2_VERSION/" \
+    -e "s/@ONEDNN_VERSION@/$ONEDNN_VERSION/" \
     -e "s/@DATE@/$(LC_ALL=C TZ=UTC date -d "@$TIME" '+%a %b %d %Y')/" fedora/vaani-stt.spec > "$WORK/$NAME.spec"
 rpmbuild -bs --define "_topdir $WORK" --define "_srcrpmdir $OUT" --define "dist %{nil}" "$WORK/$NAME.spec"

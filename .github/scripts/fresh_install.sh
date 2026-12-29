@@ -130,6 +130,16 @@ starts Wayland XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-9 QT_QPA_PLATFOR
 # The wheel has had these tests before. The packages of Ubuntu and Fedora have other versions of the
 # Python packages, and their own build of CTranslate2.
 if [[ $kind != wheel ]]; then
+    step "One OpenMP library"
+    # With two, their threads get in each other's way: on Fedora that made speech to text four times
+    # slower, and now and then stopped the whole virtual machine for minutes.
+    openmp="$(as_user /usr/lib/vaani/bin/python3 -s -c 'if True:
+        import re, ctranslate2, faster_whisper, sherpa_onnx
+        with open("/proc/self/maps") as maps:
+            print(*sorted(set(re.findall(r"/lib(?:g|i)?omp[^/ ]*\.so[^/ \n]*", maps.read()))))')"
+    echo "$openmp"
+    [[ "$(wc -w <<<"$openmp")" == 1 ]] || fail "there must be exactly one"
+
     step "Speech to text, and the test suite"
     if [[ $kind == fedora_package ]]; then add_packages python3-pytest espeak-ng; else add_packages python3-pytest libespeak-ng1; fi
     if [[ -d /models ]]; then  # those that CI keeps; without them, only the smallest is downloaded
