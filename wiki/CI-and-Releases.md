@@ -153,7 +153,7 @@ from them itself. That takes a while after the upload: the state is on the page 
 | `debian/` | Describes the package. `debian/README.source` says what is in it and why |
 | `debian/wheels/<series>.txt` | The ready-made Python packages for one Ubuntu series, with checksums. Each file here gives one source package |
 | `.github/scripts/build_ubuntu_package.sh` | Builds the package from its source package, and checks it |
-| `.github/scripts/upload_to_ppa.sh` | Signs the source packages and uploads them. Skips a version that the PPA already has |
+| `.github/scripts/upload_to_ppa.sh` | Signs the source packages and uploads them. Tries again if Launchpad refuses an upload, and skips a version that the PPA already has |
 
 The environment `release` holds two secrets: `PPA_GPG_PRIVATE_KEY`, a signing key made only for
 this, and `PPA_GPG_PASSPHRASE`, its password. Only the upload step of an approved release sees
@@ -171,7 +171,9 @@ higher package number: `debian/build-source.sh 0.1.8 dist/deb 2` makes `0.1.8-0p
 - **The GitHub release failed:** re-run the failed jobs from the run's page.
 - **PyPI failed after the GitHub release:** re-run only the failed *Publish to PyPI* job.
   Do not push a new commit just to retry: that would create the next version instead.
-- **The PPA upload failed:** re-run only that job. It asks for approval again.
+- **The PPA upload failed:** re-run only that job. If Launchpad's server refused the upload, wait a
+  while first: the script has already tried five times. The job asks for approval again, and sends
+  only what is missing.
 - **Launchpad rejected the package or could not build it:** the mail or the build log on the page
   of the PPA says why. Fix `debian/`, and upload a higher package number (above).
 

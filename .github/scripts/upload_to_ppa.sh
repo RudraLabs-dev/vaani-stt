@@ -22,10 +22,23 @@ gpg --quiet --import <<<"$PPA_GPG_PRIVATE_KEY"
 unset PPA_GPG_PRIVATE_KEY PPA_GPG_PASSPHRASE
 key="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
 
+# Launchpad's upload server now and then refuses a package ("550 ... internal server error") and
+# takes the same one on a later attempt.
+send() {
+    local pause
+    for pause in 15 30 60 120; do
+        dput "ppa:$OWNER/$PPA" "$1" && return
+        echo "The upload failed. Trying again in $pause seconds."
+        sleep "$pause"
+    done
+    dput "ppa:$OWNER/$PPA" "$1"
+}
+
 for changes in "$1"/*/*_source.changes; do
     version="$(sed -n 's/^Version: //p' "$changes")"
     # Launchpad takes a version only once, so a second run must skip what the first one sent.
-    there="$(curl --fail --silent --show-error --retry 3 --get \
+    # Without no-cache, Launchpad can repeat an answer from before the upload.
+    there="$(curl --fail --silent --show-error --retry 3 --get --header "Cache-Control: no-cache" \
         "https://api.launchpad.net/devel/~$OWNER/+archive/ubuntu/$PPA" \
         --data ws.op=getPublishedSources --data exact_match=true --data source_name=vaani-stt \
         --data-urlencode "version=$version" | jq '.entries | length')"
@@ -34,5 +47,5 @@ for changes in "$1"/*/*_source.changes; do
         continue
     fi
     debsign -k"$key" "$changes"
-    dput "ppa:$OWNER/$PPA" "$changes"
+    send "$changes"
 done
