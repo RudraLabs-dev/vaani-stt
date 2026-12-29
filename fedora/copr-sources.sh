@@ -27,4 +27,5 @@ fi
 
 # The packaging is that of main, so a mistake in it can be corrected without a new release of Vaani.
 vaani-stt/fedora/build-source.sh "$version" "$PWD/source-package" "$package"
+mkdir -p "$COPR_RESULTDIR"
 bsdtar -xf source-package/*.src.rpm -C "$COPR_RESULTDIR" # COPR wants the spec file and the sources

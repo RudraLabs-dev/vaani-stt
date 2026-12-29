@@ -185,9 +185,10 @@ This is how it was set up:
 
 1. On COPR: **New Project** named `stable`, with the chroots `fedora-44-x86_64` and `fedora-45-x86_64`.
    Internet access during builds stays off.
-2. **Packages → New package → Custom**: name `vaani-stt`, the text of `fedora/copr-sources.sh` as the script, and
-   `git-core curl python3-pip rpm-build bsdtar` as its build dependencies. Tick **Webhook rebuild**. COPR keeps
-   its own copy of the script: after a change in the repository, change it there too.
+2. **Packages → New package → Custom**: name `vaani-stt`, the text of `fedora/copr-sources.sh` as the script,
+   `git-core curl python3-pip rpm-build bsdtar` as its build dependencies, and `sources` as the result directory.
+   Tick **Auto-rebuild**, which lets the webhook start builds. COPR keeps its own copy of the script: after a
+   change in the repository, change it there too.
 3. **Settings → Integrations** shows the address of the *custom webhook*. With `vaani-stt/` at its end, it is the
    secret `COPR_WEBHOOK` of the environment `release`. Who knows it can start a build of a version that is
    already released, and nothing else. **Generate a new webhook** there replaces it.
