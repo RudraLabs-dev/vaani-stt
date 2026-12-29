@@ -92,7 +92,7 @@ jobs:
 
       - name: Shell scripts (shellcheck)
         if: ${{ !cancelled() }}
-        run: shellcheck scripts/*.sh .github/scripts/*.sh debian/*.sh
+        run: shellcheck scripts/*.sh .github/scripts/*.sh debian/*.sh fedora/*.sh
 
   test:
     # Only a release shows its version here, so that nobody takes a pull request for one.
@@ -232,10 +232,61 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" -v ~/.local/share/vaani/models:/models:ro \
             ubuntu:${{ matrix.ubuntu }} /src/.github/scripts/fresh_install.sh "/src/$(echo ubuntu/package-*)"
 
+  fedora-package:
+    name: Package for Fedora ${{ matrix.fedora }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ["44", "45"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Make the source package
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
+          fedora/build-source.sh "$VERSION" rpm
+
+      - name: Restore the compiler cache
+        # Most of the time goes into compiling CTranslate2, which rarely changes.
+        uses: actions/cache@v6
+        with:
+          path: ccache
+          key: ccache-fedora-${{ matrix.fedora }}-${{ hashFiles('fedora/**', 'debian/build-source.sh') }}
+          restore-keys: ccache-fedora-${{ matrix.fedora }}-
+
+      - name: Build it without a network
+        run: >
+          docker run --rm --cap-add SYS_ADMIN -v "$PWD:/src:ro" -v "$PWD/rpm:/out" -v "$PWD/ccache:/ccache"
+          fedora:${{ matrix.fedora }} /src/.github/scripts/build_fedora_package.sh /out
+
+      - name: Restore models
+        # Those that the test jobs keep. Without them, the tests that need them are skipped.
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.local/share/vaani/models
+          key: vaani-models-${{ hashFiles('vaani/models.py') }}-whisper-base-small-tiny
+
+      - name: Install it on a new Fedora, and test it there
+        run: |
+          mkdir -p ~/.local/share/vaani/models
+          docker run --rm -v "$PWD:/src:ro" -v ~/.local/share/vaani/models:/models:ro \
+            fedora:${{ matrix.fedora }} /src/.github/scripts/fresh_install.sh "/src/$(echo rpm/package-*)"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fedora-${{ matrix.fedora }}-package
+          path: rpm/package-*/
+          if-no-files-found: error
+
   tests-passed:
     # The ruleset of main requires this check by its name, so never put a version in it.
     name: All tests passed
-    needs: [build, code-checks, test, fresh-install, ubuntu-package]
+    needs: [build, code-checks, test, fresh-install, ubuntu-package, fedora-package]
     if: always() # a skipped check would count as passed
     runs-on: ubuntu-latest
     steps:
@@ -246,7 +297,8 @@ jobs:
           TEST: ${{ needs.test.result }}
           FRESH: ${{ needs.fresh-install.result }}
           UBUNTU: ${{ needs.ubuntu-package.result }}
+          FEDORA: ${{ needs.fedora-package.result }}
         run: |
-          echo "Build: $BUILD, code checks: $CHECKS, tests: $TEST, install on a new Ubuntu: $FRESH, Ubuntu package: $UBUNTU"
+          echo "Build: $BUILD, code checks: $CHECKS, tests: $TEST, install on a new Ubuntu: $FRESH, Ubuntu package: $UBUNTU, Fedora package: $FEDORA"
           [[ "$BUILD" == success && "$CHECKS" == success && "$TEST" == success \
-             && "$FRESH" == success && "$UBUNTU" == success ]]
+             && "$FRESH" == success && "$UBUNTU" == success && "$FEDORA" == success ]]

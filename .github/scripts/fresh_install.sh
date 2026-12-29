@@ -5,7 +5,8 @@
 #
 #   docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 /src/.github/scripts/fresh_install.sh /src/dist
 #
-# The folder has either the wheel, installed with pipx, or the Ubuntu package, installed with apt.
+# The folder has the wheel, installed with pipx, or the package of that system: for Ubuntu,
+# installed with apt, or for Fedora (in a container of fedora:45), installed with dnf.
 set -euo pipefail
 
 DIST="$1"
@@ -54,8 +55,31 @@ install_ubuntu_package() {
     qt="$(ls -d /usr/lib/vaani/lib/python3*/site-packages/PySide6/Qt 2>/dev/null || echo /usr/lib/*/qt6)"
 }
 
-if compgen -G "$DIST/*.deb" >/dev/null; then kind=ubuntu_package; else kind=wheel; fi
+install_fedora_package() {
+    step "dnf install"
+    dnf install -y -q util-linux findutils >/dev/null  # what this script needs, and the container lacks
+    useradd --create-home tester
+    dnf install -y -q --setopt=install_weak_deps=False "$DIST"/*.rpm >/tmp/dnf.log 2>&1 \
+        || { tail -n 40 /tmp/dnf.log; fail "dnf cannot install it"; }
+    as_user vaani --version
+    as_user vaani doctor >/tmp/doctor
+    grep "System packages: ✔" /tmp/doctor || { cat /tmp/doctor; fail "the package misses a dependency"; }
+
+    qt=/usr/lib64/qt6
+}
+
+if compgen -G "$DIST/*.deb" >/dev/null; then kind=ubuntu_package
+elif compgen -G "$DIST/*.rpm" >/dev/null; then kind=fedora_package
+else kind=wheel; fi
 "install_$kind"
+
+add_packages() {  # for the test only
+    if [[ $kind == fedora_package ]]; then
+        dnf install -y -q --setopt=install_weak_deps=False "$@" >/dev/null
+    else
+        apt-get install -y -q --no-install-recommends "$@" >/dev/null
+    fi
+}
 
 # The displays come from extra packages, which could bring a library that `vaani install` forgot.
 # So the libraries are checked before those packages are installed.
@@ -69,11 +93,11 @@ for plugin in libqxcb.so libqwayland.so libqwayland-generic.so; do
 done
 
 step "Start the app"
-apt-get install -y -q --no-install-recommends xvfb weston >/dev/null
+if [[ $kind == fedora_package ]]; then add_packages xorg-x11-server-Xvfb weston; else add_packages xvfb weston; fi
 export XDG_RUNTIME_DIR=/tmp/run
 install -d -m 700 -o tester "$XDG_RUNTIME_DIR"
 as_user Xvfb :77 -screen 0 1280x800x24 -nolisten local >/tmp/xvfb.log 2>&1 &
-backend=(/usr/lib/*/libweston-*/headless-backend.so)
+backend=(/usr/lib*/{,*/}libweston-*/headless-backend.so)
 as_user weston --backend="$(basename "${backend[0]}")" --socket=wayland-9 >/tmp/weston.log 2>&1 &
 
 starts() {
@@ -103,11 +127,21 @@ done
 starts X11 XDG_SESSION_TYPE=x11 DISPLAY=:77
 starts Wayland XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-9 QT_QPA_PLATFORM=wayland
 
-# The wheel has had these tests before. The Ubuntu package has other versions of the Python
-# packages, and its own build of CTranslate2.
-if [[ $kind == ubuntu_package ]]; then
+# The wheel has had these tests before. The packages of Ubuntu and Fedora have other versions of the
+# Python packages, and their own build of CTranslate2.
+if [[ $kind != wheel ]]; then
+    step "One OpenMP library"
+    # With two, each has its own threads, and those of one wait while the other works. In a container
+    # with Fedora's oneDNN, that made the speech model take almost twice as long.
+    openmp="$(as_user /usr/lib/vaani/bin/python3 -s -c 'if True:
+        import re, ctranslate2, faster_whisper, sherpa_onnx
+        with open("/proc/self/maps") as maps:
+            print(*sorted(set(re.findall(r"/lib(?:g|i)?omp[^/ ]*\.so[^/ \n]*", maps.read()))))')"
+    echo "$openmp"
+    [[ "$(wc -w <<<"$openmp")" == 1 ]] || fail "there must be exactly one"
+
     step "Speech to text, and the test suite"
-    apt-get install -y -q --no-install-recommends python3-pytest libespeak-ng1 >/dev/null
+    if [[ $kind == fedora_package ]]; then add_packages python3-pytest espeak-ng; else add_packages python3-pytest libespeak-ng1; fi
     if [[ -d /models ]]; then  # those that CI keeps; without them, only the smallest is downloaded
         as_user mkdir -p /home/tester/.local/share/vaani
         cp -r /models /home/tester/.local/share/vaani/
@@ -122,7 +156,8 @@ if [[ $kind == ubuntu_package ]]; then
     (cd /tmp/src && as_user QT_QPA_PLATFORM=offscreen /usr/lib/vaani/bin/python3 -s -m pytest -q)
 
     step "Removing the package leaves nothing of it"
-    apt-get purge -y -q vaani-stt >/dev/null
-    left="$(find /usr /etc /var/lib -iname '*vaani*' -not -path '/var/lib/dpkg/*' -not -path '/var/lib/apt/*')"
+    if [[ $kind == fedora_package ]]; then dnf remove -y -q vaani-stt >/dev/null; else apt-get purge -y -q vaani-stt >/dev/null; fi
+    left="$(find /usr /etc /var/lib -iname '*vaani*' -not -path '/var/lib/dpkg/*' -not -path '/var/lib/apt/*' \
+        -not -path '/var/lib/dnf/*')"
     [[ -z "$left" ]] || fail "still there: $left"
 fi
