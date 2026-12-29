@@ -138,3 +138,31 @@ jobs:
           PPA_GPG_PRIVATE_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
           PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}
         run: .github/scripts/upload_to_ppa.sh ubuntu
+
+  copr:
+    name: Build v${{ needs.tests.outputs.version }} on Fedora COPR
+    # Like the PPA job, it waits for the approval next to the GitHub release.
+    needs: [tests, approval-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240 # COPR builds two packages, and may have a queue
+    environment:
+      name: release
+      url: https://copr.fedorainfracloud.org/coprs/rudralabs/stable/package/vaani-stt/
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Wait for the GitHub release
+        # COPR gets the sources from its tag.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.tests.outputs.version }}
+        run: |
+          timeout 10m bash -c \
+            'until gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; do sleep 10; done'
+
+      - name: Have COPR build the packages
+        # The only step that sees the address that starts a build.
+        env:
+          COPR_WEBHOOK: ${{ secrets.COPR_WEBHOOK }}
+          VERSION: ${{ needs.tests.outputs.version }}
+        run: .github/scripts/build_on_copr.sh "$VERSION"

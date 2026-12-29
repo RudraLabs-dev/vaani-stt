@@ -46,6 +46,16 @@ vaani install                                   # keyboard shortcut, and Vaani o
 New versions then come with the updates of the system. Grammar correction with Claude needs the
 installation with pipx.
 
+### On Fedora 44 and 45, with dnf
+
+```bash
+sudo dnf copr enable rudralabs/stable           # once
+sudo dnf install vaani-stt
+vaani install                                   # keyboard shortcut, and Vaani on the dock
+```
+
+The same goes for updates and grammar correction with Claude.
+
 ### With pipx
 
 ```bash

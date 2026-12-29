@@ -17,13 +17,13 @@ main* is a release.
 
 | Event | Paths | Result |
 |---|---|---|
-| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → **PyPI** and **Ubuntu PPA** |
+| Push to `main` | `vaani/**`, `scripts/**`, `pyproject.toml` | Build → test → **approval** → **GitHub release** → **PyPI**, **Ubuntu PPA** and **Fedora COPR** |
 | Pull request | all | **Tests** only: build → test, no release |
 | Manual (Actions → Release → Run workflow) | | On `main`: a full release, with approval. On other branches: nothing |
 | Manual (Actions → Tests → Run workflow) | | Build → test only, on any branch |
 
-Changes to anything else (`README.md`, `docs/`, `wiki/`, `tests/`, `debian/` alone) do not create a
-release. To push a code change without releasing, put `[skip ci]` in the message of the
+Changes to anything else (`README.md`, `docs/`, `wiki/`, `tests/`, `debian/`, `fedora/` alone) do not
+create a release. To push a code change without releasing, put `[skip ci]` in the message of the
 merge commit (not in a commit of the pull request, which could then not be merged).
 
 ### Jobs
@@ -50,8 +50,7 @@ The first seven are the Tests workflow, which a release runs first. The others a
 6. **Fedora packages**, for 44 and 45: `fedora/build-source.sh` makes the source package,
    `build_fedora_package.sh` builds the package from it in an empty Fedora container without a
    network, and `fresh_install.sh` tests it like the Ubuntu one. The packages are attached to the run
-   as `fedora-44-package` and `fedora-45-package`. They are not published anywhere yet. How the
-   package is made: [`fedora/README.md`](https://github.com/RudraLabs-dev/vaani-stt/blob/main/fedora/README.md).
+   as `fedora-44-package` and `fedora-45-package`. How the package is made: [`fedora/README.md`](https://github.com/RudraLabs-dev/vaani-stt/blob/main/fedora/README.md).
 7. **All tests passed**: succeeds only if the build and all these jobs did. This is the check
    that `main` requires (below).
 8. **Check that releases need approval**: stops the run if the environment `release` has no
@@ -64,6 +63,8 @@ The first seven are the Tests workflow, which a release runs first. The others a
 11. **Send to the Ubuntu PPA**: waits for the same approval and for the GitHub release, then signs
     the source packages of job 5 and uploads them to Launchpad (setup below). If this fails, GitHub and PyPI
     still have the release.
+12. **Build on Fedora COPR**: waits for the same approval and for the GitHub release. Then it has COPR
+    build the package from the new tag, and waits for the result (setup below).
 
 Only one release runs at a time, so two quick pushes never get the same version. A run that
 waits for approval counts as running: the next push waits until you approve or reject it. If
@@ -168,6 +169,35 @@ old one on Launchpad.
 If only the packaging was wrong, the same version of Vaani can be uploaded again by hand with a
 higher package number: `debian/build-source.sh 0.1.8 dist/deb 2` makes `0.1.8-0ppa2`.
 
+### Fedora COPR
+
+The project [`rudralabs/stable`](https://copr.fedorainfracloud.org/coprs/rudralabs/stable/) belongs to the
+Fedora account *rudralabs*. COPR gets the sources itself, builds the `.rpm` for each Fedora release and
+signs it. So GitHub sends nothing but the number of the version.
+
+| File | Does |
+|---|---|
+| `fedora/` | Describes the package. `fedora/README.md` says what is in it and why |
+| `fedora/copr-sources.sh` | Runs on COPR, and gets the sources of the version |
+| `.github/scripts/build_on_copr.sh` | Starts the build, and fails if COPR does not build that version. Skips a version that COPR already has |
+
+This is how it was set up:
+
+1. On COPR: **New Project** named `stable`, with the chroots `fedora-44-x86_64` and `fedora-45-x86_64`.
+   Internet access during builds stays off.
+2. **Packages → New package → Custom**: name `vaani-stt`, the text of `fedora/copr-sources.sh` as the script, and
+   `git-core curl python3-pip rpm-build bsdtar` as its build dependencies. Tick **Webhook rebuild**. COPR keeps
+   its own copy of the script: after a change in the repository, change it there too.
+3. **Settings → Integrations** shows the address of the *custom webhook*. With `vaani-stt/` at its end, it is the
+   secret `COPR_WEBHOOK` of the environment `release`. Who knows it can start a build of a version that is
+   already released, and nothing else. **Generate a new webhook** there replaces it.
+
+For a new Fedora release, add its Python to `fedora/` (`fedora/README.md`) and to the jobs in `tests.yml`,
+and then its chroot to the project.
+
+If only the packaging was wrong, correct it on `main`, and have the same version built again by hand:
+`COPR_WEBHOOK=… .github/scripts/build_on_copr.sh 0.1.12 2` makes `0.1.12-2`.
+
 ### When a release fails
 
 - **Tests or build failed:** nothing was released. Fix the problem and push again.
@@ -181,6 +211,8 @@ higher package number: `debian/build-source.sh 0.1.8 dist/deb 2` makes `0.1.8-0p
   only what is missing.
 - **Launchpad rejected the package or could not build it:** the mail or the build log on the page
   of the PPA says why. Fix `debian/`, and upload a higher package number (above).
+- **The build on COPR failed:** the job links to it, and the build log there says why. If COPR had a problem,
+  re-run only that job. If the packaging is wrong, fix `fedora/` and build a higher package number (above).
 
 ## Wiki workflow
 
@@ -218,7 +250,7 @@ to put the `wiki/` version back.
   need checking before you add them.
 - **Permissions.** Both workflows use the built-in `GITHUB_TOKEN`. The release job gets
   `contents: write` to create tags and releases, and the wiki job gets it to push to the wiki.
-  The approval check gets only `actions: read`, the PyPI job only `id-token: write`, and the PPA job
-  can only read.
+  The approval check gets only `actions: read`, the PyPI job only `id-token: write`, and the PPA and
+  COPR jobs can only read.
 - **Linting** is not part of CI yet. `ruff check` reports findings on the current code with
   its default rules, which should be fixed before it becomes a required step.

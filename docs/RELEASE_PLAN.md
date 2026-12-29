@@ -53,6 +53,7 @@ Flatpak fits this app well because everything it needs already goes through port
 - Done for Ubuntu 22.04, 24.04 and 26.04: `ppa:rudralabs/stable`. The package uses the Python packages
   of Ubuntu, and brings only those that Ubuntu lacks, in `/usr/lib/vaani` (`debian/README.source`):
   four on 26.04, and also PySide6, huggingface-hub and sounddevice on the older two.
+- Done for Fedora 44 and 45: the COPR project `rudralabs/stable`, made the same way (`fedora/README.md`).
 
 ### Optional later
 - Snap (strict confinement needs the audio-record and remote-desktop interfaces; review effort is higher).

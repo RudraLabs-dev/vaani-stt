@@ -15,6 +15,7 @@
 | Ubuntu 24.04 and newer, GNOME on X11 (“Ubuntu on Xorg”) | ◐ Should work (typing through the portal or `xdotool`), not tested yet |
 | Ubuntu 22.04, GNOME | ◐ Should work, not tested yet. Records with PulseAudio (`parec`). The typing permission dialog may appear each time Vaani starts, because the 22.04 portal cannot remember the choice |
 | Kubuntu, Xubuntu, Ubuntu MATE, Linux Mint and other flavours | ◐ Works, but you add the keyboard shortcut yourself (Vaani prints the steps). On X11, install `xdotool` for typing |
+| Fedora 45, GNOME on Wayland (the default) | ✔ Tested in a virtual machine. Fedora 44 should work, but was only tested without a desktop |
 | Ubuntu 20.04 and older | ✘ Not supported: Python 3.8 is too old |
 | Ubuntu Server, WSL, no desktop | ✘ Nothing to type into. Only `vaani transcribe file.wav` works |
 
@@ -34,6 +35,22 @@ the offline models are downloaded when Vaani starts for the first time.
 
 Grammar correction with Claude is not in this package, because Ubuntu has no version of the
 `anthropic` library that is new enough for it. Install Vaani with pipx if you want that.
+
+## Install with dnf (Fedora)
+
+```bash
+sudo dnf copr enable rudralabs/stable    # once
+sudo dnf install vaani-stt
+vaani install                            # keyboard shortcut, and Vaani on the dock
+```
+
+The [COPR project](https://copr.fedorainfracloud.org/coprs/rudralabs/stable/) has the newest release for
+Fedora 44 and 45 on x86-64. As with apt, the system packages come along, updates come with those of the
+system, the offline models are downloaded when Vaani starts for the first time, and grammar correction
+with Claude is not included.
+
+GNOME on Fedora shows no app icons in the top bar, so Vaani has none there: use the shortcut, the dock or the
+voice bar.
 
 ## Install with pipx
 
@@ -137,7 +154,7 @@ with ✔ or ✘ for each.
 
 ## Upgrade
 
-With apt, Vaani is updated together with the system.
+With apt and dnf, Vaani is updated together with the system.
 
 With pipx:
 

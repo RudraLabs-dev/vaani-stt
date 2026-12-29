@@ -23,3 +23,7 @@ the Ubuntu package, in `debian/`.
 
 One source package serves every Fedora release. `.github/scripts/build_fedora_package.sh` builds the
 package from it, and `.github/scripts/fresh_install.sh` tests it on a new Fedora.
+
+Users get the package from [COPR](https://copr.fedorainfracloud.org/coprs/rudralabs/stable/), which builds
+it itself. `copr-sources.sh` gives COPR the sources, and `.github/scripts/build_on_copr.sh` starts the build
+for a release. The setup is on the wiki page "CI and Releases".
