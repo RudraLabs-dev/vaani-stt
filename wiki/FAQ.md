@@ -59,10 +59,10 @@ See [Roadmap](Roadmap).
 **Can I see the text while I speak, before the pause?**
 Not yet. Streaming recognition with live text is planned.
 
-**Is it on PyPI, Flathub or apt?**
-It is on [PyPI](https://pypi.org/project/vaani-stt/) and, for Ubuntu 22.04, 24.04 and 26.04, in the PPA
-`ppa:rudralabs/stable`, both as `vaani-stt`: see [Installation](Installation). A Flatpak is planned: see
-[Roadmap](Roadmap).
+**Is it on PyPI, Flathub, apt or dnf?**
+It is on [PyPI](https://pypi.org/project/vaani-stt/), for Ubuntu 22.04, 24.04 and 26.04 in the PPA
+`ppa:rudralabs/stable`, and for Fedora 44 and 45 in the COPR project `rudralabs/stable`, always as
+`vaani-stt`: see [Installation](Installation). A Flatpak is planned: see [Roadmap](Roadmap).
 
 **Why is the package called `vaani-stt` and not `vaani`?**
 The name `vaani` is taken on PyPI by an unrelated project. The command, the app and the

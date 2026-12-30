@@ -60,7 +60,7 @@ The code has no findings from these tools, and CI fails if one appears. The sett
 ```bash
 .venv/bin/ruff check .              # likely mistakes and style
 .venv/bin/mypy                      # types
-shellcheck scripts/*.sh .github/scripts/*.sh debian/*.sh  # sudo apt install shellcheck
+shellcheck scripts/*.sh .github/scripts/*.sh debian/*.sh fedora/*.sh  # sudo apt install shellcheck
 ```
 
 ## Code layout

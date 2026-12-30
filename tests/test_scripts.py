@@ -1,5 +1,5 @@
-"""scripts/install.sh (its check before the installation), scripts/uninstall.sh and
-.github/scripts/upload_to_ppa.sh.
+"""scripts/install.sh (its check before the installation), scripts/uninstall.sh, and upload_to_ppa.sh and
+build_on_copr.sh in .github/scripts.
 
 They run in an empty home directory, and the system tools they ask are replaced by fakes.
 """
@@ -190,3 +190,72 @@ def test_a_version_that_the_ppa_has_is_not_sent_again(upload):
     done, calls = upload(there="1.0~jammy")
     assert done.returncode == 0, done.stderr
     assert calls == ["upload 1.0~noble"]
+
+
+# --- .github/scripts/build_on_copr.sh ---
+
+@pytest.fixture
+def copr(run):
+    """Has COPR build version 1.0. It has built 0.9 before, as number 7. states: of the new build, each time that
+    the script asks. Returns the result, what was sent to the webhook, and the pauses."""
+    script = SCRIPTS.parent / ".github/scripts/build_on_copr.sh"
+    if not script.exists() or not shutil.which("jq", path="/usr/bin:/bin"):
+        pytest.skip("needs the repository and jq")
+
+    def release(states=("succeeded",), built="1.0-1", before="0.9-1", starts=True, args=("1.0",)):
+        (run.home / "states").write_text("".join(f"{state}\n" for state in states))
+        old = f'{{"id": 7, "source_package": {{"version": "{before}"}}}}' if before else "null"
+        new = '{"id": 8, "source_package": {"version": null}}'
+        version = f'\\"{built}\\"' if built else "null"
+        done = run(script, *args, COPR_WEBHOOK="https://copr.test/webhook", tools={
+            "curl": f"""for last; do :; done
+                case "$last" in
+                */webhook) {'touch "$HOME/started";' if starts else ''} echo "send $*" >>"$HOME/calls";;
+                */package*) latest='{old}'; [ -e "$HOME/started" ] && latest='{new}'
+                    echo "{{\\"builds\\": {{\\"latest\\": $latest, \\"latest_succeeded\\": "'{old}'"}}}}";;
+                */build/8) state="$(head -n 1 "$HOME/states")"; sed -i 1d "$HOME/states"
+                    echo "{{\\"state\\": \\"$state\\", \\"source_package\\": {{\\"version\\": {version}}}}}";;
+                *) exit 22;; esac""",
+            "sleep": 'echo "sleep $1" >>"$HOME/calls"',
+        })
+        calls = run.home / "calls"
+        return done, calls.read_text().splitlines() if calls.exists() else []
+
+    return release
+
+
+def test_copr_builds_a_release_and_the_script_waits_for_it(copr):
+    done, calls = copr(states=["importing", "running", "succeeded"])
+    assert done.returncode == 0, done.stderr + done.stdout
+    assert "--data 1.0 1 " in calls[0] and calls[1:] == ["sleep 60", "sleep 60"]
+
+
+def test_the_first_build_on_copr_and_a_second_package_of_a_version(copr):
+    done, calls = copr(before=None, built="1.0-2.fc45", args=("1.0", "2"))
+    assert done.returncode == 0, done.stderr + done.stdout
+    assert "--data 1.0 2 " in calls[0]
+
+
+@pytest.mark.parametrize("changed", [{"states": ["running", "failed"]}, {"built": "0.9-1"},
+                                     {"states": ["pending"] * 60, "built": "0.9-1"}])
+def test_the_release_job_fails_when_copr_did_not_build_that_version(copr, changed):
+    done, _ = copr(**changed)
+    assert done.returncode == 1 and "coprs/build/8/" in done.stdout
+
+
+@pytest.mark.parametrize("built", ["1.0-1", None])  # None: COPR does not even have the sources yet
+def test_a_long_queue_on_copr_does_not_hold_up_the_release(copr, built):
+    done, calls = copr(states=["pending"] * 60, built=built)
+    assert done.returncode == 0 and "::warning::" in done.stdout and "coprs/build/8/" in done.stdout
+    assert calls.count("sleep 60") == 60
+
+
+def test_the_release_job_fails_when_copr_starts_no_build(copr):
+    done, calls = copr(starts=False)
+    assert done.returncode == 1 and "did not start a build" in done.stdout
+    assert calls.count("sleep 15") == 20
+
+
+def test_a_version_that_copr_has_is_not_built_again(copr):
+    done, calls = copr(before="1.0-1")
+    assert done.returncode == 0 and not calls, done.stderr
