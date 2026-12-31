@@ -12,6 +12,7 @@ from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
+from .. import desktop
 from .icons import STATE_COLORS, draw_mic
 
 
@@ -155,7 +156,7 @@ class VoiceBar(QWidget):
         self.mic.set_state(state)
         hint = self.HINTS.get(state, "").format(wake=self.wake_phrase)
         if state == "off" and self.shortcut:
-            hint += f" — press {self.shortcut}"
+            hint += f" — press {desktop.human_binding(self.shortcut)}"
         self.status.setText(hint)
         if state == "listening":
             self.detail.setText("Speak naturally; pause to type each phrase")

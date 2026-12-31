@@ -27,6 +27,15 @@ def test_an_idle_voice_bar_does_not_keep_the_cpu_awake(qapp):
     assert not moving()
 
 
+def test_the_voice_bar_names_the_shortcut_as_people_write_it(qapp):
+    from vaani.ui.overlay import VoiceBar
+
+    bar = VoiceBar()
+    bar.shortcut = "<Control><Super>h"
+    bar.set_state("off")
+    assert bar.status.text().endswith("press Ctrl+Super+H")
+
+
 @pytest.fixture
 def dialog(qapp, monkeypatch):
     from vaani.ui import settings_dialog

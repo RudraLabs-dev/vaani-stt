@@ -1,60 +1,87 @@
 # Vaani: voice typing for Linux
 
 Vaani types what you say into any app (editor, browser, chat, terminal) on
-Ubuntu and other Linux desktops.
+Ubuntu, Fedora and other Linux desktops.
 
 It works **offline** (Whisper on your computer), **online** (faster and more
 accurate cloud speech), or **hybrid** (online when available, offline otherwise).
 
-📖 Full documentation: the [Vaani wiki](https://github.com/RudraLabs-dev/vaani-stt/wiki).
+Install it on [Ubuntu](#ubuntu-2204-2404-and-2604), [Fedora](#fedora-44-and-45) or [another Linux](#with-pipx).
+
+Full documentation: the [Vaani wiki](https://github.com/RudraLabs-dev/vaani-stt/wiki).
 
 | | |
 |---|---|
-| 🎙️ **Voice typing anywhere** | Press a shortcut or click the mic and talk. Each phrase is typed when you pause. |
-| 🔇 **Noise suppression** | Neural noise removal (GTCRN / DPDFNet) runs in real time before speech detection. |
-| 🧑 **Only my voice** | Register your voice once. Vaani ignores other people (speaker verification) and can strip other voices out of your speech (VoxLock voice isolation). |
-| 👋 **Wake phrase** | Say “wake up” (or your own phrase) to start typing hands-free; “stop listening” to stop. |
-| ✍️ **Grammar auto-correct** | Built-in rules always run. Optionally add Claude (online), LanguageTool, or a local LLM via Ollama (offline). |
-| 🗣️ **Voice commands** | “comma”, “full stop”, “question mark”, “new line”, “new paragraph”, “delete that”, “press enter”, “stop listening”. |
-| 🇮🇳 **Hindi & Hinglish** | Hindi (Devanagari), Hinglish (Roman), English and other Whisper languages. |
-| ⚙️ **Everything configurable** | A Settings window for every option, plus a tray icon and a floating voice bar. |
-
-## Supported systems
-
-| System | Status |
-|---|---|
-| Ubuntu 24.04 and newer, GNOME on Wayland (the default) | ✔ Supported, tested on 24.04 and 26.04 |
-| Ubuntu 24.04 and newer, GNOME on X11 (“Ubuntu on Xorg”) | ◐ Should work (typing via the portal or `xdotool`), not tested yet |
-| Ubuntu 22.04, GNOME | ◐ Should work, not tested yet. Records with PulseAudio (`parec`). The typing permission dialog may appear each time Vaani starts, because 22.04's portal cannot remember the choice |
-| Kubuntu, Xubuntu, Ubuntu MATE, Linux Mint and other flavours | ◐ Works, but you add the keyboard shortcut yourself (Vaani prints the steps). On X11 install `xdotool` for typing |
-| Ubuntu 20.04 and older | ✘ Not supported (Python 3.8 is too old; Vaani needs Python 3.10+) |
-| Ubuntu Server, WSL, no desktop | ✘ Nothing to type into. Only `vaani transcribe file.wav` works |
-
-Requirements: Python 3.10+, a desktop session, PipeWire or PulseAudio. Works on
-x86-64; ARM64 should work but is untested.
+| **Voice typing anywhere** | Press a shortcut or click the mic and talk. Each phrase is typed when you pause. |
+| **Noise suppression** | Neural noise removal (GTCRN / DPDFNet) runs in real time before speech detection. |
+| **Only my voice** | Register your voice once. Vaani ignores other people (speaker verification) and can strip other voices out of your speech (VoxLock voice isolation). |
+| **Wake phrase** | Say “wake up” (or your own phrase) to start typing hands-free; “stop listening” to stop. |
+| **Grammar auto-correct** | Built-in rules always run. Optionally add Claude (online), LanguageTool, or a local LLM via Ollama (offline). |
+| **Voice commands** | “comma”, “full stop”, “question mark”, “new line”, “new paragraph”, “delete that”, “press enter”, “stop listening”. |
+| **Hindi & Hinglish** | Hindi (Devanagari), Hinglish (Roman), English and other Whisper languages. |
+| **Everything configurable** | A Settings window for every option, plus a tray icon and a floating voice bar. |
 
 ## Install
 
-### On Ubuntu 22.04, 24.04 and 26.04, with apt
+On Ubuntu and Fedora, open a terminal and follow the three steps. New versions then come with the
+updates of the system. On other distributions use [pipx](#with-pipx) or the [source](#from-source).
 
-```bash
-sudo add-apt-repository ppa:rudralabs/stable    # once
-sudo apt install vaani-stt
-vaani install                                   # keyboard shortcut, and Vaani on the dock
-```
+### Ubuntu 22.04, 24.04 and 26.04
 
-New versions then come with the updates of the system. Grammar correction with Claude needs the
-installation with pipx.
+1. Add the [Rudra Labs PPA](https://launchpad.net/~rudralabs/+archive/ubuntu/stable). Press Enter when it asks
+   whether to continue. This is needed only once:
 
-### On Fedora 44 and 45, with dnf
+   ```bash
+   sudo add-apt-repository ppa:rudralabs/stable
+   ```
 
-```bash
-sudo dnf copr enable rudralabs/stable           # once
-sudo dnf install vaani-stt
-vaani install                                   # keyboard shortcut, and Vaani on the dock
-```
+2. Install Vaani:
 
-The same goes for updates and grammar correction with Claude.
+   ```bash
+   sudo apt install vaani-stt
+   ```
+
+3. Set up the keyboard shortcut and the icon on the dock (without `sudo`):
+
+   ```bash
+   vaani install
+   ```
+
+### Fedora 44 and 45
+
+1. Add the [Rudra Labs COPR](https://copr.fedorainfracloud.org/coprs/rudralabs/stable/). Answer `y` to the
+   note that it is not an official part of Fedora. If it also asks about a “vendor change”, press Enter.
+   This is needed only once:
+
+   ```bash
+   sudo dnf copr enable rudralabs/stable
+   ```
+
+2. Install Vaani. Answer `y`, and once more when it asks to import the key of the COPR:
+
+   ```bash
+   sudo dnf install vaani-stt
+   ```
+
+3. Set up the keyboard shortcut and the icon on the dock (without `sudo`):
+
+   ```bash
+   vaani install
+   ```
+
+### Then start it
+
+Open **Vaani** from the app grid. The first time, it downloads the offline speech models, and GNOME asks whether
+Vaani may type for you: allow it. Press **Ctrl + Super + H** and talk. More in [Use](#use); if
+something does not work, `vaani doctor` says what is missing.
+
+| | Ubuntu | Fedora |
+|---|---|---|
+| Update | `sudo apt update && sudo apt upgrade` | `sudo dnf upgrade` |
+| Remove | `sudo apt remove vaani-stt` | `sudo dnf remove vaani-stt` |
+
+Before you remove it, `vaani shortcut --remove` and `vaani dock --remove` take away the shortcut and the icon.
+Grammar correction with Claude is not in these packages: use pipx for that.
 
 ### With pipx
 
@@ -102,9 +129,25 @@ The installer:
 
 Check everything with `vaani doctor`.
 
+## Supported systems
+
+| System | Status |
+|---|---|
+| Ubuntu 24.04 and newer, GNOME on Wayland (the default) | Supported, tested on 24.04 and 26.04 |
+| Ubuntu 24.04 and newer, GNOME on X11 (“Ubuntu on Xorg”) | Should work (typing via the portal or `xdotool`), not tested yet |
+| Ubuntu 22.04, GNOME | Should work, not tested yet. Records with PulseAudio (`parec`). The typing permission dialog may appear each time Vaani starts, because 22.04's portal cannot remember the choice |
+| Kubuntu, Xubuntu, Ubuntu MATE, Linux Mint and other flavours | Works, but you add the keyboard shortcut yourself (Vaani prints the steps). On X11 install `xdotool` for typing |
+| Fedora 45, GNOME on Wayland (the default) | Tested in a virtual machine. Fedora 44 should work, but was only tested without a desktop |
+| Ubuntu 20.04 and older | Not supported (Python 3.8 is too old; Vaani needs Python 3.10+) |
+| Ubuntu Server, WSL, no desktop | Not supported: nothing to type into. Only `vaani transcribe file.wav` works |
+
+Requirements: Python 3.10+, a desktop session, PipeWire or PulseAudio. Works on
+x86-64; ARM64 should work but is untested.
+
 ## Use
 
-1. Start **Vaani** from the app grid, or run `vaani`. A microphone icon appears in the top bar.
+1. Start **Vaani** from the app grid, or run `vaani`. A microphone icon appears in the top bar
+   (GNOME on Fedora shows no such icons: use the shortcut or the dock there).
 2. Click into the text box where you want to type.
 3. Press the shortcut (default **Ctrl + Super + H**) or click the tray icon, then talk.
    The icon turns red while it listens. Pause briefly after each phrase and it gets typed.

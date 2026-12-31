@@ -49,6 +49,9 @@ Fedora 44 and 45 on x86-64. As with apt, the system packages come along, updates
 system, the offline models are downloaded when Vaani starts for the first time, and grammar correction
 with Claude is not included.
 
+`dnf copr enable` notes that the COPR is not an official part of Fedora: answer `y`. If it also asks about a
+“vendor change”, press Enter. `dnf install` asks once whether to import the key that signs the packages.
+
 GNOME on Fedora shows no app icons in the top bar, so Vaani has none there: use the shortcut, the dock or the
 voice bar.
 
@@ -187,11 +190,12 @@ panel, the command, the launcher, the icon, autostart and the Python environment
 the typing permission. A shortcut that you added by hand stays: remove it in your desktop's settings.
 The [system packages](#system-packages) stay too, because other programs may use them.
 
-Installed with apt or pipx:
+Installed with apt, dnf or pipx:
 
 ```bash
 vaani quit; vaani shortcut --remove; vaani dock --remove
 sudo apt remove vaani-stt         # installed with apt
+sudo dnf remove vaani-stt         # installed with dnf
 pipx uninstall vaani-stt          # installed with pipx
 rm -f ~/.local/share/applications/vaani.desktop ~/.config/autostart/vaani.desktop \
       ~/.local/share/icons/hicolor/scalable/apps/vaani.svg
